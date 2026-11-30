@@ -198,16 +198,20 @@ export const CHART_MIN = 16;
 /**
  * A value written on the mark itself.
  *
- * Two points under the names around it. A data label has only the width
+ * Four points under the names around it, and the one size that did not
+ * come up with the rest of the scale. A data label has only the width
  * of the mark it is written on, and the mark is as wide as the share it
  * draws: at 18pt "100%" did not fit the column of a 100% stacked chart
- * and PowerPoint drew nothing at all, and at 14pt PowerPoint broke "11%"
- * over two lines and set the per cent sign on its own. It is in white on
- * a filled mark, which is the highest contrast on the slide, so it is
- * still read from the back of the room - and a figure that is drawn is
- * worth more than one set two points larger and dropped.
+ * and PowerPoint drew nothing at all, and at 14pt - which this was
+ * until a deck had been read at that size - PowerPoint broke "11%" over
+ * two lines and set the per cent sign on a line of its own, which reads
+ * as two figures rather than one. There is no way to tell PowerPoint not
+ * to wrap a data label: the box is the mark, so the type has to fit it.
+ * It is in white on a filled mark, which is the highest contrast on the
+ * slide, so 12pt is still read from the back of the room - and a figure
+ * drawn whole is worth more than one set larger and broken in half.
  */
-export const LABEL_MIN = 14;
+export const LABEL_MIN = 12;
 
 /**
  * Type sizes, in points.

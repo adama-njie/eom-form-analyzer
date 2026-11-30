@@ -802,7 +802,7 @@ geography.
   spelling variants collapse; unrecognised answers stay as written.
 - **Nothing on a slide is set below 20pt**, and a question title below 24pt.
   Inside a chart the floor is `CHART_MIN`, four points lower, and a value
-  written on a mark is `LABEL_MIN`, two points lower again: a data label
+  written on a mark is `LABEL_MIN`, four points lower again: a data label
   has only the width of the mark it is on, and at 18pt "100%" did not fit
   a column of a 100% stacked chart, so PowerPoint drew nothing at all,
   and at 14pt it broke "11%" over two lines and set the per cent sign on
@@ -813,6 +813,14 @@ geography.
   the drawing width, which came to the old floor exactly. The headings
   stayed where they were, because a question title two points larger
   would have met the slide heading above it.
+  **`LABEL_MIN` then came back down to 12**, alone, because at 14 the
+  wrapped per cent sign was in the deck as shipped: a share written over
+  two lines reads as two figures, and a reader at the back counts the
+  "%" as a mark of its own. There is nothing to set against it -
+  pptxgenjs writes `<a:bodyPr/>` for a data label with no attributes,
+  and the box a label gets is the mark it sits on - so the type is what
+  gives way. It is white on a filled mark, the highest contrast on the
+  slide, and reads at 12.
 - **A mean score is written to one decimal place.** `scoreLabel`, in the
   deck, on the dashboard, in the Word report and in its sentences. Two
   decimals said more than the scale knows: a mean of 3.44 out of 4 is

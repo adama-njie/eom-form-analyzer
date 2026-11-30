@@ -164,21 +164,23 @@ beside the existing ones without looking like it came from somewhere else:
 Arial throughout, the Power BI default fills, `#252423` for titles and
 `#6C6966` for everything secondary.
 
-**Nothing on a slide is set below 18pt, and no title below 24pt.** `MIN` in
+**Nothing on a slide is set below 20pt, and no title below 24pt.** `MIN` in
 `theme.ts` is that floor and `typefloor.test.ts` holds every size to it. Inside a chart
-the floor is four points lower, `CHART_MIN`, and a value written on a mark is two points
+the floor is four points lower, `CHART_MIN`, and a value written on a mark is four points
 lower again, `LABEL_MIN`, and only there: a data label is written on the mark it belongs
 to and has only that mark's width, so at 18pt "100%" did not fit the column of a 100%
 stacked chart and PowerPoint dropped it rather than drawing it smaller, and at 14pt it
-broke "11%" over two lines and set the per cent sign on a line of its own. A
-figure that is drawn is worth more than one set two points larger and not drawn at all,
+broke "11%" over two lines and set the per cent sign on a line of its own - which is why
+that one size came back down to 12 when the rest of the scale went up. There is no way to
+tell PowerPoint not to wrap a data label: the box is the mark, so the type has to fit it.
+A figure drawn whole is worth more than one set larger and broken in half,
 and the label is set in white on a filled mark, which is the highest contrast on the
 slide. Where
 the floor and the available space conflict, the space gives way: a question
 whose title will not fit a half-width column at 24pt is given the whole slide
 rather than having its title shrunk or cut. The floor reaches the maps too,
 which are canvas images rather than PowerPoint text, so their labels are sized
-as a fraction of the drawing width and come out at the same 18pt once the slide
+as a fraction of the drawing width and come out at the same 20pt once the slide
 has scaled the image. Banjul and Kanifing are too small to hold a name at that
 size, so theirs sit below the country on leader lines, and the deck's finding
 maps put their figures in the same callouts.
