@@ -2522,6 +2522,65 @@ export function stationsObserved(dataset: Dataset, rowFilter?: boolean[]): numbe
   return seen.size > 0 ? seen.size : null;
 }
 
+/**
+ * The digits of a polling station number that name its centre.
+ *
+ * The IEC numbers a polling station as its centre and its stream: the
+ * first five digits are the centre - one building, one village - and
+ * the sixth and seventh are the stream inside it. A centre of three
+ * streams is one place the mission visited and three stations it
+ * observed, and a briefing is asked for both figures.
+ */
+const CENTRE_DIGITS = 5;
+
+/**
+ * The centre a polling station number belongs to.
+ *
+ * Read off the number and never off "B.3 Polling station name", which
+ * an observer types: two of them spelled a school three ways in the
+ * campaign file alone, and a centre count drawn from typing is a count
+ * of spellings. A number shorter than a stream - the field half filled
+ * in, which the dummy exports are full of - is its own centre rather
+ * than nothing, because a report that named a place is a place
+ * observed and this figure may only ever understate what was typed.
+ */
+export function centreOf(stationNumber: string): string {
+  const digits = stationNumber.replace(/\D/g, '');
+  if (digits.length > CENTRE_DIGITS) return digits.slice(0, CENTRE_DIGITS);
+  return digits || stationNumber.trim().toLowerCase();
+}
+
+/**
+ * How many polling centres those stations stand in.
+ *
+ * A polling-day team walks a centre and files from each stream in it,
+ * so "stations visited" and "places visited" are two different figures
+ * and the briefing opens on both. The opening and closing forms are
+ * filed once per station and the two figures come out the same, which
+ * is why this returns nothing unless the centres are genuinely fewer:
+ * two tiles reading 40 teach a reader nothing twice.
+ *
+ * Only from the numbered question. Where the form numbers nothing there
+ * is no centre to read, and the name is not a substitute for it.
+ */
+export function centresObserved(dataset: Dataset, rowFilter?: boolean[]): number | null {
+  const numbered = dataset.questions.find(
+    (q) => q.kind !== 'meta' && STATION_WORDS.test(q.label) && /\b(number|code)\b/i.test(q.label),
+  );
+  if (!numbered) return null;
+
+  const centres = new Set<string>();
+  const stations = new Set<string>();
+  dataset.table.rows.forEach((row, i) => {
+    if (rowFilter && !rowFilter[i]) return;
+    const v = answersFor(numbered, row)[0];
+    if (!v) return;
+    stations.add(v.trim().toLowerCase());
+    centres.add(centreOf(v));
+  });
+  return centres.size > 0 && centres.size < stations.size ? centres.size : null;
+}
+
 /* ------------------------------------------------------------------ */
 /* The same question, across the country                               */
 /* ------------------------------------------------------------------ */

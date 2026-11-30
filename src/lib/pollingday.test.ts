@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 import {
   analyse,
   answersFor,
   buildDataset,
+  centreOf,
+  centresObserved,
   ratingOf,
   ratingQuestions,
   shareOfRegister,
@@ -12,6 +15,8 @@ import {
   turnoutReadings,
 } from './analyse';
 import { inferSchema, toTable } from './schema';
+import { buildDeck } from './pptx';
+import { defaultSelection } from './selection';
 
 /**
  * A polling-day form, shaped as the mission's own is.
@@ -173,6 +178,76 @@ describe('turnout', () => {
     const b = analyse(form(), q('D.1'));
     expect(b.percent).toBeUndefined();
     expect(b.numeric?.sum).toBe(3100);
+  });
+});
+
+/**
+ * The same form, numbered as the IEC numbers a polling station.
+ *
+ * Five digits of centre and one or two of stream: 02001 is a school and
+ * 020011, 020012 and 020013 are the three streams inside it. The name
+ * is typed, and is spelled two ways here for the one centre, which is
+ * why the centre is read off the number instead.
+ */
+const NUMBERED = [
+  ['STO', '', '', 'Banjul', 'Banjul South', '', 'Crab Island School', '020011', 'Urban', '', '', '', '', '', '3'],
+  ['STO', '', '', 'Banjul', 'Banjul South', '', 'Crab Island School', '020012', 'Urban', '', '', '', '', '', '3'],
+  ['STO', '', '', 'Banjul', 'Banjul South', '', 'Crab island school', '020013', 'Urban', '', '', '', '', '', '4'],
+  ['LTO', '', '', 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', '031021', 'Rural', '', '', '', '', '', '3'],
+  // The same station visited twice, which is one station observed.
+  ['LTO', '', '', 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', '031021', 'Rural', '', '', '', '', '', '4'],
+  // A centre of ten streams or more, so the stream is two digits.
+  ['LTO', '', '', 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', '0310210', 'Rural', '', '', '', '', '', '3'],
+];
+
+const numbered = () => {
+  const table = toTable([HEADER, ...NUMBERED]);
+  return buildDataset(table, inferSchema(table));
+};
+
+describe('polling centres, and the stations inside them', () => {
+  it('reads the first five digits of the station number as its centre', () => {
+    expect(centreOf('020011')).toBe('02001');
+    // Ten streams or more, so the stream is two digits and the centre
+    // is still the first five.
+    expect(centreOf('0310210')).toBe('03102');
+  });
+
+  it('counts the centres a team walked and the stations it observed', () => {
+    // Two centres - one school and one - and five distinct streams
+    // between them, one of which two observers filed from.
+    expect(centresObserved(numbered())).toBe(2);
+    expect(stationsObserved(numbered())).toBe(5);
+  });
+
+  it('counts the centre off the number and never off the typed name', () => {
+    // "Crab Island School" and "Crab island school" are one centre by
+    // number and two by typing, and a centre count drawn from typing is
+    // a count of spellings.
+    expect(centresObserved(numbered())).toBe(2);
+  });
+
+  it('says nothing where every station is its own centre', () => {
+    // The opening and closing forms are filed once per station, so the
+    // two figures come out the same and two tiles reading 4 teach a
+    // reader nothing twice.
+    expect(centresObserved(form())).toBeNull();
+  });
+
+  it('puts both figures on the coverage page, and only where they differ', async () => {
+    const page = async (ds: ReturnType<typeof form>): Promise<string> => {
+      const deck = buildDeck(ds, undefined, {
+        selection: { ...defaultSelection(ds, 'Polling day'), maps: false, questions: [] },
+        includeMaps: false,
+      });
+      const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
+      const zip = await JSZip.loadAsync(buf);
+      return zip.files['ppt/slides/slide2.xml']!.async('string');
+    };
+    const both = await page(numbered());
+    expect(both).toContain('Polling centres visited');
+    expect(both).toContain('Polling stations visited');
+    expect(await page(form())).not.toContain('Polling centres visited');
   });
 });
 

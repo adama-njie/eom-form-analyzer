@@ -27,6 +27,7 @@ import {
   namesStations,
   namesStationsOnly,
   stationTypeQuestion,
+  centresObserved,
   stationsObserved,
   teamQuestion,
   teamReports,
@@ -403,14 +404,7 @@ function addCoverageSlide(
   const oneEach = stations !== null && stations === cov.reports;
   const tiles: [string, string][] = [
     [oneEach ? 'Polling stations visited' : 'Reports', String(cov.reports)],
-    [
-      dataset.geo ? AREA_WORDS[dataset.division].tile : 'Districts',
-      `${cov.groupsCovered} / ${cov.groupsTotal}`,
-    ],
   ];
-  if (cov.constituenciesTotal > 0) {
-    tiles.push(['Constituencies', `${cov.constituenciesCovered} / ${cov.constituenciesTotal}`]);
-  }
   /*
    * Polling stations, where that is a different figure from reports.
    *
@@ -421,6 +415,25 @@ function addCoverageSlide(
    */
   if (stations !== null && !oneEach) {
     tiles.push(['Polling stations visited', String(stations)]);
+  }
+  /*
+   * And the centres those stations stand in.
+   *
+   * The first five digits of the station number are the centre and the
+   * last one or two are the stream inside it, so a team that walked one
+   * school and filed from its three streams visited one place and
+   * observed three stations. Both figures come before the country,
+   * because they are one thing a reader compares and reading them off
+   * either side of the areas tile is reading them twice.
+   */
+  const centres = centresObserved(dataset, filter);
+  if (centres !== null) tiles.push(['Polling centres visited', String(centres)]);
+  tiles.push([
+    dataset.geo ? AREA_WORDS[dataset.division].tile : 'Districts',
+    `${cov.groupsCovered} / ${cov.groupsTotal}`,
+  ]);
+  if (cov.constituenciesTotal > 0) {
+    tiles.push(['Constituencies', `${cov.constituenciesCovered} / ${cov.constituenciesTotal}`]);
   }
   if (headline) {
     // The question's own words for the good end of its scale, so the figure
@@ -467,8 +480,23 @@ function addCoverageSlide(
   const perRow = tiles.length <= 4 ? tiles.length : Math.ceil(tiles.length / 2);
   const tileRows = Math.ceil(tiles.length / perRow);
   const tileCols = columns(perRow);
-  const tileH = tileRows > 1 ? 1.05 : 1.25;
-  const figureH = tileH - 0.44;
+  /*
+   * The caption takes the lines it needs, and the figure sits under them.
+   *
+   * "Polling stations visited" does not fit one line of a tile a
+   * quarter of the slide wide, and the caption box was a flat 0.3in
+   * with the figure starting at 0.4: the second line was drawn through
+   * the top of the number, so the tile read "Polling stations" and a 5
+   * with "visited" struck through it. The tile grows instead, as the
+   * legend band does for a legend that needs two rows.
+   */
+  const captionW = (tileCols[0]?.w ?? CONTENT.w) - 0.44;
+  const captionLines = Math.max(
+    ...tiles.map(([label]) => linesNeeded(label, captionW, TYPE.figureLabel)),
+  );
+  const captionH = 0.3 * captionLines;
+  const tileH = (tileRows > 1 ? 1.05 : 1.25) + (captionH - 0.3);
+  const figureH = tileH - 0.14 - captionH;
   tiles.forEach(([label, value], i) => {
     const col = tileCols[i % perRow]!;
     const y = top + Math.floor(i / perRow) * (tileH + 0.14);
@@ -478,11 +506,11 @@ function addCoverageSlide(
     });
     // Caption above the figure, as the reference's own KPI cards set them.
     s.addText(label, {
-      x: col.x + 0.22, y: y + 0.1, w: col.w - 0.44, h: 0.3,
+      x: col.x + 0.22, y: y + 0.1, w: col.w - 0.44, h: captionH,
       fontSize: TYPE.figureLabel, color: MUTED, fontFace: FONT,
     });
     s.addText(value, {
-      x: col.x + 0.22, y: y + 0.4, w: col.w - 0.44, h: figureH,
+      x: col.x + 0.22, y: y + 0.1 + captionH, w: col.w - 0.44, h: figureH,
       fontSize: TYPE.figure, color: INK, fontFace: FONT,
     });
   });

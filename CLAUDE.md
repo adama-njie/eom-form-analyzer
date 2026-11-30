@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 331 tests
+npm test           # vitest, 336 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 288 tests and skips 43. Everything
+the file is absent, so a fresh clone runs 293 tests and skips 43. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -474,7 +474,30 @@ geography.
   from one station the two figures differ and both are shown. Distinct stations, not reports: two observers at one
   station is one station observed - and where that comes to the same
   number as the reports, which it does on a form filled in once per
-  station, the tile is left off rather than printed twice. The station
+  station, the tile is left off rather than printed twice.
+  **A polling station is a stream, and a polling centre is the building
+  it stands in**: the IEC numbers a station with five digits of centre
+  and one or two of stream, so 020011, 020012 and 020013 are three
+  stations in one centre. A polling-day team walks a centre and files
+  from each of its streams, so "stations visited" and "places visited"
+  are two different figures and the page carries both -
+  `centresObserved`, beside `stationsObserved` and before the country,
+  because they are the one pair on the slide a reader compares.
+  **The centre is read off the number and never off the name.**
+  "B.3 Polling station name" is typed by the observer and "Crab Island
+  School" came back spelled three ways; a centre count drawn from
+  typing is a count of spellings. A number too short to hold a stream -
+  the field half filled in - is its own centre, because this figure may
+  only ever understate what was typed. And it is not shown at all
+  unless the centres are genuinely fewer than the stations: the opening
+  and closing forms are filed once per station, where the two come out
+  the same and two tiles reading 40 teach a reader nothing twice.
+  **A tile's caption takes the lines it needs** and the figure sits
+  under them. The caption box was a flat 0.3in with the figure starting
+  at 0.4, so the second line of "Polling stations visited" was drawn
+  through the top of the number and the tile read "Polling stations"
+  with "visited" struck through a 5. The tile grows, as the legend band
+  does for a legend that needs two rows. The station
   type is a ring with the count and the share on it, because two kinds of
   station are a split of one whole and not two quantities to compare. The
   figures come from `stationsObserved`, `stationTypeQuestion` and

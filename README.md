@@ -41,7 +41,8 @@ That is the whole workflow. To share the tool, email the HTML file.
 
 Four tabs:
 
-- **Overview** — reports, LGAs and constituencies covered, polling stations observed, reports by team and area, turnout through the day where the form supports it, and the mean of each overall assessment question with the share rated good or better.
+- **Overview** — reports, LGAs and constituencies covered, polling stations observed
+  and the centres they stand in, reports by team and area, turnout through the day where the form supports it, and the mean of each overall assessment question with the share rated good or better.
 - **Map** — the real map of The Gambia, shaded by *any* question and *any* answer, across the eight Local Government Areas. Pick "C.3 problem in the vicinity" and "Yes" and the map shows where that problem clusters. Click a place to filter the whole report to it. Places that returned no reports are hatched, never shaded at the bottom of the ramp, because "nobody observed here" and "nobody reported a problem here" are different statements.
 - **Findings** — every question where the answer indicates a problem, ranked by how often it occurred, each with the areas that are above the overall rate. This is the triage view, and it is the part the current Power BI report does not produce.
 - **All questions** — a chart per question, chosen automatically by question type, each with a by-area breakdown and a CSV button. Filter by code or text.

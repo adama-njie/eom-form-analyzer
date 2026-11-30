@@ -24,6 +24,7 @@ import {
   ratingQuestions,
   reportsByPlace,
   scoreLabel,
+  centresObserved,
   stationsObserved,
   textValues,
   turnoutByHour,
@@ -647,6 +648,11 @@ function Overview({
   // Every question the form scores, whatever section it sits in.
   const ratings = ratingQuestions(dataset);
   const stations = stationsObserved(dataset, filter);
+  // The centres those stations stand in - the first five digits of the
+  // station number - where that is a different figure. A polling-day
+  // team files from each stream in a centre; the opening form is filed
+  // once per station and the two figures are the same.
+  const centres = centresObserved(dataset, filter);
   const turnout = turnoutByHour(dataset, filter);
   return (
     <div className="stack">
@@ -679,6 +685,13 @@ function Overview({
               label="Polling stations"
               value={stations}
               sub="distinct stations observed"
+            />
+          )}
+          {centres !== null && (
+            <Stat
+              label="Polling centres"
+              value={centres}
+              sub="first five digits of the station number"
             />
           )}
           <Stat label="Teams reporting" value={cov.byTeam.length} />
