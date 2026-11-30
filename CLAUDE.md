@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 336 tests
+npm test           # vitest, 337 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 293 tests and skips 43. Everything
+the file is absent, so a fresh clone runs 294 tests and skips 43. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -488,10 +488,20 @@ geography.
   School" came back spelled three ways; a centre count drawn from
   typing is a count of spellings. A number too short to hold a stream -
   the field half filled in - is its own centre, because this figure may
-  only ever understate what was typed. And it is not shown at all
-  unless the centres are genuinely fewer than the stations: the opening
-  and closing forms are filed once per station, where the two come out
-  the same and two tiles reading 40 teach a reader nothing twice.
+  only ever understate what was typed, and a form that numbers its
+  stations "BA-001" gets no tile at all: there is no centre inside that
+  number, and a figure read off it would be the station count under
+  another name.
+  **The pair is printed even where the two figures are equal**, which
+  is where it parts company with the reports tile beside it. Reports
+  equalling stations is a property of the form - it is filled in once
+  per station - and two tiles reading 40 teach a reader nothing twice.
+  Centres equalling stations is a finding about the deployment: every
+  station observed stood in a building of its own, which is a different
+  day's work from thirteen streams in five schools, and the pair is the
+  only way the page can say so. This was the other way round for a day
+  and the tile vanished from the file it was written for, because no
+  two reports in it shared a centre.
   **A tile's caption takes the lines it needs** and the figure sits
   under them. The caption box was a flat 0.3in with the figure starting
   at 0.4, so the second line of "Polling stations visited" was drawn

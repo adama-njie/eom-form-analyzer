@@ -227,11 +227,30 @@ describe('polling centres, and the stations inside them', () => {
     expect(centresObserved(numbered())).toBe(2);
   });
 
-  it('says nothing where every station is its own centre', () => {
-    // The opening and closing forms are filed once per station, so the
-    // two figures come out the same and two tiles reading 4 teach a
-    // reader nothing twice.
+  it('says nothing where the number holds no stream to read', () => {
+    // This form numbers its stations "BA-001": there is no centre
+    // inside that, and a figure read off it would be the station count
+    // under another name.
     expect(centresObserved(form())).toBeNull();
+  });
+
+  it('prints both figures even where they are equal', () => {
+    /*
+     * Every station in a building of its own is a finding about the
+     * deployment - a different day's work from thirteen streams in
+     * five schools - and the pair is the only way the page says so.
+     * This is where the tile parts company with the reports tile,
+     * which is equal to the stations by the way the form is filled.
+     */
+    const apart = NUMBERED.map((r, i) => {
+      const row = [...r];
+      row[7] = `20${i + 10}11`;
+      return row;
+    });
+    const table = toTable([HEADER, ...apart]);
+    const ds = buildDataset(table, inferSchema(table));
+    expect(centresObserved(ds)).toBe(6);
+    expect(stationsObserved(ds)).toBe(6);
   });
 
   it('puts both figures on the coverage page, and only where they differ', async () => {

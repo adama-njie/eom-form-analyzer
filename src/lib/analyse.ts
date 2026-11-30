@@ -2555,13 +2555,21 @@ export function centreOf(stationNumber: string): string {
  *
  * A polling-day team walks a centre and files from each stream in it,
  * so "stations visited" and "places visited" are two different figures
- * and the briefing opens on both. The opening and closing forms are
- * filed once per station and the two figures come out the same, which
- * is why this returns nothing unless the centres are genuinely fewer:
- * two tiles reading 40 teach a reader nothing twice.
+ * and the briefing opens on both.
  *
- * Only from the numbered question. Where the form numbers nothing there
- * is no centre to read, and the name is not a substitute for it.
+ * Printed even when the two figures are equal, which is where this
+ * parts company with the reports tile beside it. Reports equalling
+ * stations is a property of the form - it is filled in once per
+ * station - and two tiles reading 40 teach a reader nothing twice.
+ * Centres equalling stations is a finding about the deployment: every
+ * station observed stood in a building of its own, which is a
+ * different day's work from thirteen streams in five schools, and the
+ * pair is the only way the page can say so.
+ *
+ * Only from the numbered question, and only where that number is the
+ * IEC's: five digits of centre and one or two of stream. A form that
+ * numbers its stations "BA-001" has no centre inside the number, and a
+ * figure read off it would be the station count under another name.
  */
 export function centresObserved(dataset: Dataset, rowFilter?: boolean[]): number | null {
   const numbered = dataset.questions.find(
@@ -2570,15 +2578,15 @@ export function centresObserved(dataset: Dataset, rowFilter?: boolean[]): number
   if (!numbered) return null;
 
   const centres = new Set<string>();
-  const stations = new Set<string>();
+  let streamed = false;
   dataset.table.rows.forEach((row, i) => {
     if (rowFilter && !rowFilter[i]) return;
     const v = answersFor(numbered, row)[0];
     if (!v) return;
-    stations.add(v.trim().toLowerCase());
+    if (v.replace(/\D/g, '').length > CENTRE_DIGITS) streamed = true;
     centres.add(centreOf(v));
   });
-  return centres.size > 0 && centres.size < stations.size ? centres.size : null;
+  return streamed && centres.size > 0 ? centres.size : null;
 }
 
 /* ------------------------------------------------------------------ */
