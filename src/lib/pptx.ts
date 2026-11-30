@@ -21,6 +21,7 @@ import {
   sectionOverviews,
   sharesAcross,
   answerPoints,
+  byCampaignDay,
   constituencyPoints,
   isTeamQuestion,
   namesStations,
@@ -31,6 +32,7 @@ import {
   teamReports,
   textValues,
   turnoutByHour,
+  type Count,
   type Dataset,
   type GroupMean,
   type Percentage,
@@ -40,6 +42,7 @@ import {
   type Shares,
   type TeamPanel,
 } from './analyse';
+import { CAMPAIGN_START_LABEL } from './period';
 import { wordCloudPng } from './chartImage';
 import { wordFrequencies, type WordCount } from './text';
 import { CONTENT, PAD, SLIDE, columns, fitText, linesNeeded, place, wrapText } from './layout';
@@ -762,42 +765,59 @@ export function mapShade(rated: boolean): string {
 }
 
 /**
- * The same answer one division down, as circles on the constituencies.
+ * The question one division down, as a pie on each constituency.
  *
  * The area map shades where an answer was common; this says which
- * constituencies those reports actually came from, which is the next
- * thing a reader asks and the thing the area map cannot show - Brikama
- * is twelve constituencies.
+ * constituencies those reports came from and how each of them
+ * answered, which is the thing the area map cannot show - Brikama is
+ * twelve constituencies under one rate.
  *
- * A count, not a rate. A constituency often holds a single report, and
- * shading it "100%" off one observer is the figure this tool exists
- * not to print, while a circle with 1 in it is exactly true.
+ * Every answer, as a wedge, and not only the answer the map above
+ * shades: four reports from a constituency, three of them Yes, is a
+ * circle three quarters in the Yes colour, and that is a composition
+ * a reader can trust in a way a rate off four reports is not. The
+ * size carries the count and the figure inside states it, so a
+ * constituency holding one report cannot read as loudly as one
+ * holding twelve - which is what "100%" on a shaded shape did.
+ *
+ * The colours are `answerFills`, so Yes is the deep blue here exactly
+ * as on every chart in the deck, and the slide names them: a
+ * one-colour circle needs no key, because a circle with 2 in it is
+ * two reports, but a wedge of a colour nobody has named says nothing
+ * at all.
  */
 function addAnswerConstituencyMapSlide(
   pptx: PptxGenJS,
   dataset: Dataset,
   q: Question,
-  shaded: string[],
+  counts: Count[],
   filter: boolean[] | undefined,
 ): void {
   if (!dataset.geo) return;
-  const points = answerPoints(dataset, q, shaded, filter);
+  const answers = counts.map((c) => c.label);
+  const points = answerPoints(dataset, q, answers, filter);
   if (points.length === 0) return;
+  const colours = answerFills(answers, q.scale);
   const s = pptx.addSlide({ masterName: 'BASE' });
   // The one line a map is allowed, and it states the unit: without it
   // a circle of 2 could be two reports or two of anything.
-  const top = heading(
-    s,
-    `${q.code} ${q.label}`.trim(),
-    `Reports answering ${shaded.join(' or ').toLowerCase()}, by constituency.`,
-  );
+  const top = heading(s, `${q.code} ${q.label}`.trim(), 'Reports by constituency, by answer.');
   const w = CONTENT.w;
-  const img = bubbleMapPng(points, 1400, ACCENT_DEEP, dataset.division, (PAD.bottom - top) / w);
+  const legendH = LEGEND_ROW * legendRows(answers, w).length;
+  const img = bubbleMapPng(
+    points,
+    1400,
+    ACCENT_DEEP,
+    dataset.division,
+    (PAD.bottom - top - legendH) / w,
+    colours,
+  );
   const h = (w / img.width) * img.height;
   s.addImage({
     data: `data:image/png;base64,${toBase64(img.data)}`,
     ...place({ x: PAD.x, y: top, w, h }, 'answer constituency map'),
   });
+  addLegendRow(pptx, s, answers, colours, { x: PAD.x, y: top + h, w, h: legendH });
 }
 
 /**
@@ -1104,11 +1124,13 @@ function addQuestionSlides(
           addRateMapSlide(pptx, dataset, filter, p);
           // And the same answer by constituency, which the areas cannot
           // show: Brikama is twelve of them.
-          const shaded = isInverted(p.q.label) ? 'No' : 'Yes';
-          addAnswerConstituencyMapSlide(pptx, dataset, p.q, [shaded], filter);
+          // Every answer, as wedges of the circle, rather than the one
+          // the map above shades: the area map carries the rate and
+          // this carries the reports it was worked out from.
+          addAnswerConstituencyMapSlide(pptx, dataset, p.q, displayCounts(p.q, p.b), filter);
         } else if (kind === 'poor') {
           addRateMapSlide(pptx, dataset, filter, p, poorLabels(p.q));
-          addAnswerConstituencyMapSlide(pptx, dataset, p.q, poorLabels(p.q), filter);
+          addAnswerConstituencyMapSlide(pptx, dataset, p.q, displayCounts(p.q, p.b), filter);
         }
         else if (kind === 'pie') addPieMapSlide(pptx, dataset, p);
       }
@@ -1142,6 +1164,7 @@ function addQuestionSlides(
         );
       }
       addRatingHourSlide(pptx, dataset, p.q, filter);
+      addCampaignDaySlide(pptx, dataset, p.q, filter);
     }
   }
   // Where section C is the last one in the deck, the curve closes it.
@@ -1332,6 +1355,129 @@ function addRatingHourSlide(
         { x: PAD.x + i * slot, y: colTop - totalH, w: slot, h: totalH },
         `hour total ${i}`,
       ),
+      fontSize: TYPE.category, color: MUTED, fontFace: FONT,
+      align: 'center', valign: 'bottom',
+    });
+  });
+
+  addLegendRow(pptx, s, read.answers, colours, {
+    x: PAD.x, y: PAD.bottom - legendH, w: CONTENT.w, h: legendH,
+  });
+}
+
+/**
+ * One question across the days of the campaign.
+ *
+ * How big the events were and what they cost, day after day: the two
+ * things the form asks about the event itself, and the only pages in
+ * the deck whose axis is the calendar. A campaign is read this way -
+ * whether the crowds came in the last week, whether the costly
+ * rallies waited for the official period - and a single total cannot
+ * show it.
+ *
+ * The columns are counts and not shares, because a day often holds one
+ * or two events and "100% high cost" off one rally is the figure this
+ * tool exists not to print. Every day between the first and the last
+ * is on the axis, so a day nobody observed is a gap a reader can see.
+ *
+ * The line is the start of the official campaign period, drawn between
+ * the day before it and the day itself. Faint, because it is the
+ * ground the columns stand on rather than a thing to read, and named
+ * in the line under the heading: a rule across a chart that nothing
+ * explains is a mark a reader has to guess at.
+ */
+function addCampaignDaySlide(
+  pptx: PptxGenJS,
+  dataset: Dataset,
+  q: Question,
+  filter: boolean[] | undefined,
+): void {
+  const read = byCampaignDay(dataset, q, filter);
+  if (!read || read.days.length < 2) return;
+
+  const s = pptx.addSlide({ masterName: 'BASE' });
+  const straddles = read.before > 0 && read.before < read.days.length;
+  const top = heading(
+    s,
+    `${q.code} ${q.label}`.trim(),
+    straddles
+      ? `Events by day. The line is the start of the official campaign period, ${CAMPAIGN_START_LABEL}.`
+      : 'Events by day.',
+  );
+  // The same colours this question wears on every other page of the
+  // deck, through `answerFills`: a band is not one colour here and
+  // another three slides back.
+  const colours = answerFills(read.answers, q.scale);
+
+  const legendH = LEGEND_ROW * legendRows(read.answers, CONTENT.w).length;
+  const totalH = (TYPE.category * 1.7) / 72;
+  const band = ((TYPE.category * 1.4) / 72) * 2.4;
+  const frameH = PAD.bottom - legendH - top;
+  const plotH = frameH - totalH - band;
+  // The top of the axis is stated, so the day's own total can be
+  // written just over its own column.
+  const tall = axisTop(Math.max(...read.days.map((d) => d.n)));
+
+  s.addChart(
+    pptx.ChartType.bar,
+    read.answers.map((label) => ({
+      name: label,
+      labels: read.days.map((d) => d.label),
+      values: read.days.map((d) => d.counts.find((c) => c.label === label)?.n ?? 0),
+    })),
+    {
+      ...place({ x: PAD.x, y: top, w: CONTENT.w, h: frameH }, 'campaign day'),
+      ...BARE,
+      layout: { x: 0, y: totalH / frameH, w: 1, h: plotH / frameH },
+      barDir: 'col',
+      barGrouping: 'stacked',
+      barGapWidthPct: 40,
+      chartColors: colours,
+      showValue: true,
+      dataLabelPosition: 'ctr',
+      dataLabelColor: ON_FILL,
+      dataLabelFontSize: TYPE.dataLabel,
+      // A day on which nothing was that size is not labelled nought.
+      dataLabelFormatCode: '0;;;',
+      catAxisLabelFontSize: TYPE.category,
+      // No axis title: a row of dates reads as a calendar without
+      // being told, and a line of small print under a chart is the
+      // first thing a projector loses.
+      valAxisMinVal: 0,
+      valAxisMaxVal: tall,
+      showLegend: false,
+    },
+  );
+
+  const slot = CONTENT.w / read.days.length;
+
+  /*
+   * The line between the two periods, and what each side of it is.
+   *
+   * On the boundary between two columns rather than on a column, which
+   * is where the calendar changes: the day before the campaign period
+   * belongs to one side and the first day of it to the other.
+   */
+  if (straddles) {
+    const x = PAD.x + slot * read.before;
+    s.addShape(pptx.ShapeType.line, {
+      ...place({ x, y: top + totalH, w: 0, h: plotH }, 'campaign period line'),
+      line: { color: MUTED, width: 1.25, dashType: 'dash', transparency: 55 },
+    });
+  }
+
+  /*
+   * The day's own total, just over its own column.
+   *
+   * Written along one line at the head of the chart it sat an inch
+   * above the short columns, and a reader had to work out which figure
+   * belonged to which day.
+   */
+  read.days.forEach((d, i) => {
+    if (d.n === 0) return;
+    const colTop = top + totalH + plotH * (1 - d.n / tall);
+    s.addText(String(d.n), {
+      ...place({ x: PAD.x + i * slot, y: colTop - totalH, w: slot, h: totalH }, `day total ${i}`),
       fontSize: TYPE.category, color: MUTED, fontFace: FONT,
       align: 'center', valign: 'bottom',
     });

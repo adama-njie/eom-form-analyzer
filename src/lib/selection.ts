@@ -13,6 +13,7 @@
 import type { Breakdown, Dataset } from './analyse';
 import {
   analyse,
+  byCampaignDay,
   displayCounts,
   isRatingQuestion,
   poorLabels,
@@ -195,8 +196,11 @@ export function needsOwnSlide(q: Question, b: Breakdown): boolean {
  * of a handful of answers, and says it in the one form that can be
  * compared between areas of different size, so drawing both put a ring
  * and a stack of area bars on one page and the same answers as columns on
- * the next. Where the question is also broken down by party the counts
- * page is the only place that comparison appears, and it stays.
+ * the next. The party breakdown is the exception, and stays one even
+ * now that the shares page has a party panel of its own: the ring and
+ * the two stacked charts beside it are read differently - counts per
+ * party and per area, against shares of each - and a campaign report
+ * is read for both.
  *
  * Read by the deck, which draws the page, and by the dialogue, which
  * counts it before the analyst presses the button.
@@ -333,6 +337,9 @@ export function countExtraPages(
     ) {
       n += 1;
     }
+    // How big the events were, and what they cost, across the days of
+    // the campaign.
+    if ((byCampaignDay(dataset, q, filter)?.days.length ?? 0) > 1) n += 1;
   }
   return n;
 }

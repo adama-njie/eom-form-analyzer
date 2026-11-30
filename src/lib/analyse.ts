@@ -34,6 +34,7 @@ import {
   type Question,
   type Table,
 } from './schema';
+import { CAMPAIGN_START } from './period';
 import { isProse } from './text';
 
 export interface Count {
@@ -1561,6 +1562,12 @@ export interface ConstituencyPoint {
   n: number;
   lon: number;
   lat: number;
+  /**
+   * How the reports here answered, where the circle is a question
+   * rather than coverage. Three Yes and one No is a circle three
+   * quarters in the Yes colour.
+   */
+  counts?: Count[];
 }
 
 /**
@@ -1590,15 +1597,13 @@ export function constituencyPoints(
 }
 
 /**
- * The constituencies an answer came from, with their points.
+ * How each constituency answered, with its point.
  *
- * The same circles as the coverage map, counting one answer rather
- * than every report: "where did the Yes answers come from" is the
- * question a reader asks of the area map and then asks again one
- * division down. A count rather than a rate, deliberately - a
- * constituency often holds a single report, and "100%" off one
- * observer is the figure this tool exists not to print, while "1" is
- * exactly true.
+ * The same circles as the coverage map, but split: three Yes and one
+ * No is a circle three quarters in the Yes colour and a quarter in
+ * the No. The size still carries how many reports are behind it,
+ * which is what keeps a single report from reading as loudly as
+ * twelve - the thing a shaded constituency could never say.
  */
 export function answerPoints(
   dataset: Dataset,
@@ -1606,20 +1611,28 @@ export function answerPoints(
   answers: string[],
   rowFilter?: boolean[],
 ): ConstituencyPoint[] {
-  const wanted = new Set(answers);
-  const counts = new Map<string, number>();
+  const tally = new Map<string, Map<string, number>>();
   dataset.table.rows.forEach((row, i) => {
     if (rowFilter && !rowFilter[i]) return;
     const named = dataset.rowConstituency[i];
     if (!named) return;
-    if (!answersFor(question, row).some((a) => wanted.has(a))) return;
-    counts.set(named, (counts.get(named) ?? 0) + 1);
+    const given = answersFor(question, row).find((a) => answers.includes(a));
+    if (!given) return;
+    const m = tally.get(named) ?? new Map<string, number>();
+    m.set(given, (m.get(given) ?? 0) + 1);
+    tally.set(named, m);
   });
   return ALL_CONSTITUENCIES.flatMap((name) => {
-    const n = counts.get(name) ?? 0;
+    const m = tally.get(name);
     const at = pointOf(name);
-    if (n === 0 || !at) return [];
-    return [{ key: name, label: name, n, lon: at[0], lat: at[1] }];
+    if (!m || !at) return [];
+    const n = [...m.values()].reduce((a, c) => a + c, 0);
+    if (n === 0) return [];
+    const counts = answers.map((label) => {
+      const got = m.get(label) ?? 0;
+      return { label, n: got, pct: (got / n) * 100 };
+    });
+    return [{ key: name, label: name, n, lon: at[0], lat: at[1], counts }];
   });
 }
 
@@ -2154,6 +2167,140 @@ export function ratingByHour(
 }
 
 /**
+ * What a campaign event is described by, day after day.
+ *
+ * The two things the form asks about the event itself rather than
+ * about the conduct of it: how many people came and what it cost to
+ * put on. Read across the calendar they are the picture of a
+ * campaign - whether the big rallies came in the last week, whether
+ * the expensive events waited for the official period - which no
+ * single total can show.
+ *
+ * Matched on the wording, tightly. Every other categorical question
+ * on the form could be drawn by day, and sixty such pages would bury
+ * the two worth having.
+ */
+const EVENT_SCALE = /number of participants|number of attendees|cost of the event|relative cost/i;
+
+export function isEventScaleQuestion(question: Question): boolean {
+  if (!EVENT_SCALE.test(question.label)) return false;
+  // A fixed set of answers, because the columns are days and the
+  // segments are answers: a number would have to be banded first, and
+  // "Estimated % of female participants" is a rate with a page of its
+  // own.
+  return (
+    question.kind === 'categorical' || question.kind === 'ordinal' || question.kind === 'binary'
+  );
+}
+
+/** One day of the campaign, and how that day's events answered. */
+export interface DayBar {
+  /** UTC midnight. */
+  day: number;
+  label: string;
+  n: number;
+  counts: Count[];
+  /** Whether the day falls inside the official campaign period. */
+  official: boolean;
+}
+
+export interface DayRead {
+  days: DayBar[];
+  answers: string[];
+  /**
+   * How many of those days fall before the official campaign period,
+   * which is where the line between the two goes. Nought where every
+   * day is inside it, and the length of the list where none is.
+   */
+  before: number;
+  /** Reports left out because their date could not be read. */
+  undated: number;
+}
+
+/**
+ * A column per day of the campaign, segmented by one question's answers.
+ *
+ * The axis is the calendar, so a day on which nothing was observed is a
+ * column of no height rather than a day missing from the axis: the gap
+ * is the finding. The whole span is filled in for that reason, unless a
+ * date is so far out that filling it would draw months of nothing.
+ *
+ * Counts, not shares. A day often holds one or two events, and "100%
+ * high cost" off a single rally is the figure this tool exists not to
+ * print, while a column of one is exactly what was observed.
+ */
+export function byCampaignDay(
+  dataset: Dataset,
+  question: Question,
+  rowFilter?: boolean[],
+): DayRead | null {
+  if (!isEventScaleQuestion(question)) return null;
+  const b = analyse(dataset, question, rowFilter);
+  const answers = displayCounts(question, b)
+    .filter((c) => c.n > 0)
+    .map((c) => c.label);
+  if (answers.length < 2) return null;
+
+  const tally = new Map<number, Map<string, number>>();
+  let undated = 0;
+  dataset.table.rows.forEach((row, i) => {
+    if (rowFilter && !rowFilter[i]) return;
+    const given = answersFor(question, row)[0];
+    if (!given || !answers.includes(given)) return;
+    const day = dataset.rowDay[i];
+    if (day === null || day === undefined) {
+      undated += 1;
+      return;
+    }
+    const m = tally.get(day) ?? new Map<string, number>();
+    m.set(given, (m.get(given) ?? 0) + 1);
+    tally.set(day, m);
+  });
+  if (tally.size < 2) return null;
+
+  const seen = [...tally.keys()].sort((a, c) => a - c);
+  const first = seen[0]!;
+  const last = seen[seen.length - 1]!;
+  const span = Math.round((last - first) / DAY_MS) + 1;
+  // Every day between the first and the last, so the axis is a
+  // calendar - unless one mistyped date has made the span a year, in
+  // which case only the days that hold something are drawn.
+  const wanted =
+    span <= CALENDAR_MAX
+      ? Array.from({ length: span }, (_, i) => first + i * DAY_MS)
+      : seen;
+
+  const days = wanted.map((day) => {
+    const m = tally.get(day) ?? new Map<string, number>();
+    const counts = answers.map((label) => ({ label, n: m.get(label) ?? 0, pct: 0 }));
+    const n = counts.reduce((t, c) => t + c.n, 0);
+    return {
+      day,
+      label: dayLabel(day),
+      n,
+      counts: counts.map((c) => ({ ...c, pct: n > 0 ? (c.n / n) * 100 : 0 })),
+      official: day >= CAMPAIGN_START,
+    };
+  });
+  return { days, answers, before: days.filter((d) => !d.official).length, undated };
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The most days a filled-in calendar may hold.
+ *
+ * A campaign is weeks, and two months of columns on a slide thirteen
+ * inches wide is a comb. Past this the days that hold something are
+ * drawn instead, which is wrong about the gaps and right about
+ * everything else.
+ */
+const CALENDAR_MAX = 60;
+
+const dayLabel = (ms: number): string =>
+  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/**
  * A count of votes cast, as the share of the station's list that it is.
  *
  * "D.2 Total number of voters who had already voted" counted in bands says
@@ -2584,6 +2731,31 @@ export function sharesAcross(
         groups: split.map((g) => ({ ...g, counts: fill(g.counts) })),
       });
     }
+  }
+
+  /*
+   * By party, where the form asks which party the event was for.
+   *
+   * The campaign form has no kind of station - every event is at a
+   * rally ground or a market - and the comparison it is read for is
+   * between the parties. This is the panel that takes that slot, and
+   * with it the question no longer needs a counting page of its own:
+   * the ring and the two stacked charts beside it were this page drawn
+   * twice, once per breakdown.
+   *
+   * Never for the question that names the party, which compared across
+   * party is one bar per party answering with its own name.
+   */
+  const parties = dataset.parties.filter((p) => b.byParty[p]);
+  if (parties.length >= 2) {
+    panels.push({
+      title: 'By party',
+      groups: parties.map((party) => ({
+        label: party,
+        n: sumCounts(b.byParty[party]!),
+        counts: fill(b.byParty[party]!),
+      })),
+    });
   }
 
   panels.push({

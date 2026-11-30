@@ -218,21 +218,28 @@ describe('constituencies on the map', () => {
     expect(points.every((p) => Number.isFinite(p.lon) && Number.isFinite(p.lat))).toBe(true);
   });
 
-  it('counts one answer by constituency, as a count and not a rate', () => {
+  it('splits a constituency circle by how its reports answered', () => {
     /*
-     * A constituency often holds a single report, and shading it
-     * "100%" off one observer is the figure this tool exists not to
-     * print; a circle with 1 in it is exactly true.
+     * Serekunda West filed two reports, one Yes and one No, so its
+     * circle is half in each colour. A rate off two reports is the
+     * figure this tool exists not to print; the composition and the
+     * count behind it are both exactly true.
      */
     const ds = form();
     const q = ds.questions.find((x) => x.code === 'B.5')!;
-    const yes = answerPoints(ds, q, ['Yes']);
-    expect(yes.map((p) => `${p.label} ${p.n}`).sort()).toEqual([
+    const points = answerPoints(ds, q, ['Yes', 'No']);
+    expect(points.map((p) => `${p.label} ${p.n}`).sort()).toEqual([
       'Bakau 1',
       'Foni Bintang 1',
+      'Jimara 1',
       'Kantora 1',
-      'Serekunda West 1',
+      'Serekunda West 2',
     ]);
+    const sw = points.find((p) => p.label === 'Serekunda West')!;
+    expect(sw.counts?.map((c) => `${c.label} ${c.n}`)).toEqual(['Yes 1', 'No 1']);
+    // And a constituency whose reports agreed is one whole wedge.
+    const bakau = points.find((p) => p.label === 'Bakau')!;
+    expect(bakau.counts?.map((c) => `${c.label} ${c.n}`)).toEqual(['Yes 1', 'No 0']);
   });
 
   it('draws no constituency map for a form from another country', () => {

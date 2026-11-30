@@ -307,20 +307,54 @@ So the map is circles. One on each constituency heard from, the count written in
 sized by that count, over the areas. No constituency names - fifty-three will never fit -
 and no key, because a circle with 2 in it is two reports and a pair of specimen circles
 underneath was explaining what the picture had already said. The areas are named instead,
-in grey under the circles, stepped clear of them. Circles that would overlap are pushed
-off one another: Jeshwang and Serekunda West are 700 metres apart, and a circle moved a
-kilometre off its own point is worth more than two that cannot be read. Greater Banjul is
-drawn again in a panel beside the country, with a box saying which corner it is.
+in grey under the circles, stepped clear of them and kept inside the drawing: Kuntaur's
+circle sits on Kuntaur's centroid, so the name stepped up and off the top of the canvas,
+where it was drawn as a row of clipped stumps. A dozen towns are named smaller again, as
+landmarks, because the country was otherwise drawn with nothing inside it and a reader who
+does not know The Gambia had only the eight area names to go by.
+
+Circles that would overlap are pushed off one another: Jeshwang and Serekunda West are 700
+metres apart, and a circle moved a kilometre off its own point is worth more than two that
+cannot be read. They are held inside their own panel while that happens, or the pushing
+puts one under the "Greater Banjul" heading and another through the left edge, where the
+clip draws them as stubs. Greater Banjul is drawn again in a panel beside the country,
+with a box saying which corner it is.
 
 Counts, never rates. The coverage map counts reports; each shaded area map is followed by
-the same answer counted by constituency. A constituency often holds a single report, and
+the same question counted by constituency. A constituency often holds a single report, and
 shading it "100%" off one observer is the thing this tool exists not to print, while a
 circle with 1 in it is exactly true.
+
+On a question's map the circle is a pie. Every answer is a wedge of it, not just the one
+the area map above shades: four reports from a constituency, three of them Yes, is a circle
+three quarters in the Yes colour, which is the thing a shaded area could never say. The
+colours are the ones the answers wear everywhere else in the deck, the size still carries
+the count, and the figure inside is written in white over a dark outline because the wedge
+under it may be the pale one. These maps carry a key, which the coverage map does not: a
+circle with 2 in it needs no explaining, and a wedge of a colour nobody has named says
+nothing at all.
 
 One caution for anyone repeating what the map says: the constituency names and the
 polling-stream numbers behind the points are the IEC's, but the coordinates are compiled
 from third-party gazetteers. They are good enough to put a circle in the right
 constituency and should not be described as official IEC geography.
+
+**A campaign is read day by day.** Two pages of the campaign deck have the calendar for an
+axis: a column per day of the campaign, segmented by how big the event was and, on a page of
+its own, by what it cost. They are the two things the form asks about the event itself
+rather than about the conduct of it, and read across the days they are the picture of a
+campaign - whether the crowds came in the last week, whether the costly rallies waited for
+the official period. They are matched on the wording and nothing else, because every
+categorical question on the form could be drawn this way and sixty such pages would bury
+the two worth having.
+
+The columns are counts rather than shares, for the reason the constituency circles are: a
+day often holds one event, and "100% high cost" off a single rally is the figure this tool
+exists not to print. Every day between the first and the last is on the axis, so a day
+nobody observed is a gap a reader can see rather than a day missing from the calendar. The
+faint dashed rule is the start of the official campaign period, drawn between the day before
+it and the day itself, and the line under the heading says what it is: a rule across a chart
+that nothing explains is a mark a reader has to guess at.
 
 **A question with a handful of answers also goes on the map.** A shaded map
 can show one answer at a time, so "what type of event was it" needs four maps

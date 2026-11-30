@@ -1,6 +1,13 @@
 import { useId, useMemo, useState } from 'react';
 import type { PlaceRate } from '@/lib/analyse';
-import { AREA_WORDS, areaShapes, inInset, INSET_BOX, type Division } from '@/lib/gambia';
+import {
+  AREA_WORDS,
+  areaShapes,
+  inInset,
+  INSET_BOX,
+  TOWNS,
+  type Division,
+} from '@/lib/gambia';
 import {
   fitProjector,
   labelPoint,
@@ -347,9 +354,10 @@ export function BubbleMap({
   }, [insetW, insetH, x0, y0]);
 
   const biggest = Math.max(1, ...points.map((p) => p.n));
-  // The deck sizes them the same way. See `bubbleMapPng`.
-  const rMin = size * 0.32;
-  const rMax = size * 0.95;
+  // The deck sizes them the same way, and for the same reason: every
+  // circle carries its figure, so the smallest must hold one.
+  const rMin = size * 0.6;
+  const rMax = size * 1.45;
   const radiusOf = (n: number): number => rMin + (rMax - rMin) * Math.sqrt(n / biggest);
 
   const circles = (p: Projector, which: BubblePoint[], spots: { cx: number; cy: number; r: number }[]) =>
@@ -375,19 +383,17 @@ export function BubbleMap({
               stroke="#FFFFFF"
               strokeWidth={Math.max(1, size / 12)}
             />
-            {r > size * 0.62 && (
-              <text
-                x={cx}
-                y={cy}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                style={{ fontSize: size * 0.8, fontWeight: 700 }}
-                pointerEvents="none"
-              >
-                {point.n}
-              </text>
-            )}
+            <text
+              x={cx}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#FFFFFF"
+              style={{ fontSize: size * 0.8, fontWeight: 700 }}
+              pointerEvents="none"
+            >
+              {point.n}
+            </text>
           </g>
         );
       });
@@ -404,9 +410,17 @@ export function BubbleMap({
    * and Bundungka Kunda are inside two kilometres of each other, so
    * even in the inset their circles sit on top of one another.
    */
-  const spread = (spots: { cx: number; cy: number; r: number }[]) => {
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+
+  const spread = (spots: { cx: number; cy: number; r: number }[], box: Box) => {
     const out = spots.map((sp) => ({ ...sp }));
     const gap = size * 0.12;
+    // And inside its own panel, or the circle is drawn clipped: the
+    // inset holds five constituencies within a mile of each other.
+    const hold = (sp: { cx: number; cy: number; r: number }) => {
+      sp.cx = Math.min(Math.max(sp.cx, box.x0 + sp.r), box.x1 - sp.r);
+      sp.cy = Math.min(Math.max(sp.cy, box.y0 + sp.r), box.y1 - sp.r);
+    };
     for (let step = 0; step < 80; step += 1) {
       let moved = false;
       for (let i = 0; i < out.length; i += 1) {
@@ -426,23 +440,27 @@ export function BubbleMap({
           moved = true;
         }
       }
+      out.forEach(hold);
       if (!moved) break;
     }
     return out;
   };
 
-  const spotsOf = (p: Projector, which: BubblePoint[]) =>
+  const spotsOf = (p: Projector, which: BubblePoint[], box: Box) =>
     spread(
       which.map((point) => {
         const [cx, cy] = p.project(point.lon, point.lat);
         return { cx, cy, r: radiusOf(point.n) };
       }),
+      box,
     );
 
   const land = (
     p: Projector,
     keyPrefix: string,
     spots: { cx: number; cy: number; r: number }[],
+    top: number,
+    bottom: number,
   ) => [
     ...shapes.map(({ key, shape }) => (
       <path
@@ -470,7 +488,13 @@ export function BubbleMap({
               Math.abs(sp.cx - nx) < sp.r + w / 2 + size * 0.2 &&
               Math.abs(sp.cy - at) < sp.r + size * 0.6,
           );
-        const at = [0, -1.3, 1.3, -2.6, 2.6].map((k) => ny + k * size).find(clear);
+        // And inside the drawing: Kuntaur's own circle sits on its
+        // centroid, so the name stepped up and off the top edge.
+        const inside = (at: number): boolean =>
+          at - size * 0.6 >= top && at + size * 0.6 <= bottom;
+        const at = [0, -1.3, 1.3, -2.6, 2.6]
+          .map((k) => ny + k * size)
+          .find((y) => inside(y) && clear(y));
         if (at === undefined) return null;
         // A name just placed is something for the next one to avoid.
         spots.push({ cx: nx, cy: at, r: Math.max(w, size) / 2 });
@@ -490,14 +514,50 @@ export function BubbleMap({
         );
       })
       .filter((n) => n !== null),
+    // A few towns as landmarks, as the deck draws them: not one the
+    // area is already named after, and dropped rather than drawn over
+    // anything. See `TOWNS`.
+    ...TOWNS.filter(
+      (t) => !shapes.some((sh) => sh.key.toLowerCase() === t.name.toLowerCase()),
+    ).map((town) => {
+      const [tx, ty] = p.project(town.lon, town.lat);
+      const w = town.name.length * size * 0.3;
+      const clash = spots.some(
+        (sp) =>
+          sp.cx + sp.r > tx - size * 0.2 &&
+          sp.cx - sp.r < tx + w + size * 0.2 &&
+          Math.abs(sp.cy - ty) < sp.r + size * 0.5,
+      );
+      if (clash) return null;
+      spots.push({ cx: tx + w / 2, cy: ty, r: Math.max(w, size) / 2 });
+      return (
+        <g key={`${keyPrefix}-t-${town.name}`} pointerEvents="none">
+          <circle cx={tx} cy={ty} r={size * 0.1} fill="#9AA6B0" />
+          <text
+            x={tx + size * 0.22}
+            y={ty}
+            dominantBaseline="central"
+            fill="#9AA6B0"
+            style={{ fontSize: size * 0.62 }}
+          >
+            {town.name}
+          </text>
+        </g>
+      );
+    }).filter((n) => n !== null),
   ];
 
   // Biggest first, so a small circle lands on top of a large one.
   const bySize = (a: BubblePoint, b: BubblePoint) => b.n - a.n;
   const onCountry = [...points].filter((p) => !inInset(p.key)).sort(bySize);
   const urban = [...points].filter((p) => inInset(p.key)).sort(bySize);
-  const countrySpots = spotsOf(projector, onCountry);
-  const urbanSpots = spotsOf(inset, urban);
+  const countrySpots = spotsOf(projector, onCountry, {
+    x0: 0,
+    y0: 0,
+    x1: projector.width,
+    y1: projector.height,
+  });
+  const urbanSpots = spotsOf(inset, urban, { x0, y0, x1: x0 + insetW, y1: y0 + insetH });
   const [bx1, by1] = projector.project(bminLon, bmaxLat);
   const [bx2, by2] = projector.project(bmaxLon, bminLat);
   const hovered = points.find((p) => p.key === hover);
@@ -520,7 +580,7 @@ export function BubbleMap({
           </clipPath>
         </defs>
 
-        {land(projector, 'c', countrySpots)}
+        {land(projector, 'c', countrySpots, 0, projector.height)}
         {circles(projector, onCountry, countrySpots)}
 
         {/* The box on the country saying where the inset is: without it
@@ -551,7 +611,7 @@ export function BubbleMap({
         </text>
 
         <g clipPath={`url(#${titleId}-inset)`}>
-          {land(inset, 'i', urbanSpots)}
+          {land(inset, 'i', urbanSpots, y0, y0 + insetH)}
           {circles(inset, urban, urbanSpots)}
         </g>
         <rect

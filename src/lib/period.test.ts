@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { buildDataset, parseDay } from './analyse';
+import { buildDataset, byCampaignDay, isEventScaleQuestion, parseDay } from './analyse';
 import { buildDeck } from './pptx';
 import { inferSchema, toTable } from './schema';
-import { defaultSelection } from './selection';
+import { defaultSelection, questionKey } from './selection';
 import {
   CAMPAIGN_START,
   canSplitByPeriod,
@@ -201,5 +201,124 @@ describe('an export of one period', () => {
   it('leaves the cover alone when the whole file is in', async () => {
     expect(periodNote(form(), 'all')).toBe('');
     expect(await cover('all')).not.toContain('Campaign period only');
+  });
+});
+
+const DAY_HEADER = [
+  'A.1 LTO team',
+  'A.2 Local Government Area (LGA)',
+  'B.1 Date of the Event',
+  'B.6 Relative cost of the event',
+  'B.7 Estimated number of participants',
+];
+
+const DAY_ROWS = [
+  ['LTO01', 'Banjul', '2026-11-14', 'Low', '< 500'],
+  ['LTO01', 'Banjul', '2026-11-14', 'Average', '500 - 1000'],
+  // Nothing at all on the 15th: the day before the campaign period began.
+  ['LTO02', 'Kanifing', '2026-11-16', 'High', '1000 - 5.000'],
+  ['LTO02', 'Kanifing', '2026-11-17', 'Low', '< 500'],
+  ['LTO03', 'Basse', '', 'Low', '< 500'],
+];
+
+const dayForm = (rows = DAY_ROWS) => {
+  const table = toTable([DAY_HEADER, ...rows]);
+  return buildDataset(table, inferSchema(table));
+};
+
+describe('the campaign day by day', () => {
+  it('draws a column for every day between the first and the last', () => {
+    /*
+     * The axis is a calendar, so the 15th - a day on which nothing was
+     * observed - is a column of no height rather than a day missing
+     * from the axis. The gap is the finding.
+     */
+    const ds = dayForm();
+    const q = ds.questions.find((x) => x.code === 'B.7')!;
+    const read = byCampaignDay(ds, q)!;
+    expect(read.days.map((d) => `${d.label} ${d.n}`)).toEqual([
+      '14 Nov 2',
+      '15 Nov 0',
+      '16 Nov 1',
+      '17 Nov 1',
+    ]);
+  });
+
+  it('counts the days before the campaign period, so the line has somewhere to go', () => {
+    const ds = dayForm();
+    const q = ds.questions.find((x) => x.code === 'B.6')!;
+    const read = byCampaignDay(ds, q)!;
+    // Two days before the 16th, which is where the rule is drawn.
+    expect(read.before).toBe(2);
+    expect(read.days.map((d) => d.official)).toEqual([false, false, true, true]);
+    // The event whose date the observer left blank is left out, and said so.
+    expect(read.undated).toBe(1);
+  });
+
+  it('counts the events of a day rather than sharing them out', () => {
+    // A day often holds one event, and "100% high cost" off a single
+    // rally is the figure this tool exists not to print.
+    const ds = dayForm();
+    const q = ds.questions.find((x) => x.code === 'B.6')!;
+    const read = byCampaignDay(ds, q)!;
+    const first = read.days[0]!;
+    expect(first.counts.map((c) => `${c.label} ${c.n}`).sort()).toEqual([
+      'Average 1',
+      'High 0',
+      'Low 1',
+    ]);
+  });
+
+  it('draws the day-by-day page for the size and the cost of an event and nothing else', () => {
+    const ds = dayForm();
+    const names = ds.questions.filter(isEventScaleQuestion).map((q) => q.code);
+    expect(names).toEqual(['B.6', 'B.7']);
+    const lga = ds.questions.find((x) => x.code === 'A.2')!;
+    expect(byCampaignDay(ds, lga)).toBeNull();
+  });
+
+  it('puts the day-by-day page in the deck, with the line explained on it', async () => {
+    /*
+     * A rule drawn across a chart that nothing explains is a mark a
+     * reader has to guess at, so the line under the heading says what
+     * it is. The page is drawn at all only because this file straddles
+     * the start of the campaign.
+     */
+    const ds = dayForm();
+    const q = ds.questions.find((x) => x.code === 'B.7')!;
+    const deck = buildDeck(ds, undefined, {
+      selection: {
+        ...defaultSelection(ds, 'Campaign report'),
+        maps: false,
+        questions: [questionKey(q)],
+      },
+      includeMaps: false,
+    });
+    const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
+    const zip = await JSZip.loadAsync(buf);
+    const pages = await Promise.all(
+      Object.keys(zip.files)
+        .filter((n) => /ppt\/slides\/slide\d+\.xml$/.test(n))
+        .map((n) => zip.files[n]!.async('string')),
+    );
+    const day = pages.find((x) => x.includes('Events by day'));
+    expect(day).toBeDefined();
+    expect(day).toContain('the start of the official campaign period, 16 Nov');
+    // The line itself, drawn faintly between the 15th and the 16th.
+    expect(day).toContain('<a:prstDash val="dash"/>');
+    // And the calendar, with the day nobody observed still on the axis.
+    const charts = await Promise.all(
+      Object.keys(zip.files)
+        .filter((n) => /ppt\/charts\/chart\d+\.xml$/.test(n))
+        .map((n) => zip.files[n]!.async('string')),
+    );
+    expect(charts.some((x) => x.includes('<c:v>15 Nov</c:v>'))).toBe(true);
+  });
+
+  it('draws nothing where the file is one day of work', () => {
+    const one = DAY_ROWS.slice(0, 2);
+    const ds = dayForm(one);
+    const q = ds.questions.find((x) => x.code === 'B.7')!;
+    expect(byCampaignDay(ds, q)).toBeNull();
   });
 });

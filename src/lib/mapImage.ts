@@ -7,8 +7,8 @@
  * tab, and a report must not stall because the window was minimised.
  */
 
-import type { PlaceRate } from './analyse';
-import { areaShapes, inInset, INSET_BOX, type Division } from './gambia';
+import type { Count, PlaceRate } from './analyse';
+import { areaShapes, inInset, INSET_BOX, TOWNS, type Division } from './gambia';
 import {
   fitProjector,
   labelPoint,
@@ -23,6 +23,11 @@ export interface MapImage {
   data: Uint8Array;
   width: number;
   height: number;
+}
+
+/** The theme writes a colour without the hash; a canvas wants one. */
+function hashHex(hex: string): string {
+  return `#${hex.replace('#', '')}`;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -561,6 +566,12 @@ export interface MapPoint {
   n: number;
   lon: number;
   lat: number;
+  /**
+   * How those reports answered, where the circle is a question rather
+   * than coverage. Three Yes and one No is three quarters of the
+   * circle in the Yes colour.
+   */
+  counts?: Count[];
 }
 
 /**
@@ -597,6 +608,16 @@ export function bubbleMapPng(
    * is what gives way.
    */
   maxRatio = 0.47,
+  /**
+   * One fill per answer, in the order every point's `counts` holds
+   * them, where the circles are a question's answers rather than a
+   * count of reports.
+   *
+   * From `answerFills`, so Yes is the deep blue and No the light one
+   * here exactly as on every chart in the deck, and the slide names
+   * them in a key: a wedge of a colour nobody has named says nothing.
+   */
+  sliceFills?: string[],
 ): MapImage {
   const projector = makeProjector(width, 8);
   const size = mapLabelSize(width);
@@ -632,11 +653,17 @@ export function bubbleMapPng(
   ctx.fillRect(0, 0, width, height);
 
   const biggest = Math.max(1, ...points.map((p) => p.n));
-  // Area, not radius, carries the count: a reader compares the blobs.
-  // Small enough that a dozen of them in the Kombos do not merge into
-  // one blob, large enough to hold their own figure.
-  const rMin = size * 0.32;
-  const rMax = size * 0.95;
+  /*
+   * Area, not radius, carries the count: a reader compares the blobs.
+   *
+   * The smallest circle is big enough to hold a figure, because every
+   * circle carries one. Sized from the largest - a map whose biggest
+   * constituency held eleven reports drew every 1 and 2 at half the
+   * width a digit needs, so the numbers were dropped and a reader was
+   * left comparing dots by eye.
+   */
+  const rMin = size * 0.6;
+  const rMax = size * 1.45;
   const radiusOf = (n: number): number => rMin + (rMax - rMin) * Math.sqrt(n / biggest);
   const [cr, cg, cb] = hexToRgb(colourHex);
   const fill = `rgba(${cr}, ${cg}, ${cb}, 0.85)`;
@@ -665,9 +692,24 @@ export function bubbleMapPng(
    * roughly where, and two unreadable circles are worth less than two
    * readable ones a kilometre out.
    */
-  const spread = (spots: Spot[]): Spot[] => {
+  /**
+   * The rectangle a panel's circles have to stay inside.
+   *
+   * The country and the inset are each drawn in their own box, and a
+   * circle pushed out of one is drawn clipped: the inset holds five
+   * constituencies within a mile of each other, so the spreading has
+   * real work to do there and pushed one of them under the "Greater
+   * Banjul" heading, where it came out as a blue stub.
+   */
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+
+  const spread = (spots: Spot[], box: Box): Spot[] => {
     const out = spots.map((sp) => ({ ...sp }));
     const gap = size * 0.12;
+    const hold = (sp: Spot): void => {
+      sp.cx = Math.min(Math.max(sp.cx, box.x0 + sp.r), box.x1 - sp.r);
+      sp.cy = Math.min(Math.max(sp.cy, box.y0 + sp.r), box.y1 - sp.r);
+    };
     for (let step = 0; step < 80; step += 1) {
       let moved = false;
       for (let i = 0; i < out.length; i += 1) {
@@ -687,12 +729,15 @@ export function bubbleMapPng(
           moved = true;
         }
       }
+      // Back inside the panel after each pass, so the next one
+      // spreads what the edge has just pushed together again.
+      out.forEach(hold);
       if (!moved) break;
     }
     return out;
   };
 
-  const land = (p: Projector, spots: Spot[]): void => {
+  const land = (p: Projector, spots: Spot[], top = 0, bottom = height): void => {
     const shapes = areaShapes(division);
     for (const { shape } of shapes) {
       trace(ctx, shape, p.project.bind(p));
@@ -724,21 +769,67 @@ export function bubbleMapPng(
             Math.abs(sp.cx - nx) < sp.r + w / 2 + size * 0.2 &&
             Math.abs(sp.cy - at) < sp.r + size * 0.6,
         );
-      const at = [0, -1.3, 1.3, -2.6, 2.6].map((k) => ny + k * size).find(clear);
+      /*
+       * And inside the drawing. Kuntaur's own circle sits on its
+       * centroid, so the name stepped up and off the top of the
+       * canvas, where it was drawn as a row of clipped stumps: a
+       * name half there reads as a fault in the picture.
+       */
+      const inside = (at: number): boolean => at - size * 0.6 >= top && at + size * 0.6 <= bottom;
+      const at = [0, -1.3, 1.3, -2.6, 2.6]
+        .map((k) => ny + k * size)
+        .find((y) => inside(y) && clear(y));
       if (at === undefined) continue;
       ctx.fillText(name, nx, at);
       // A name just placed is something for the next one to avoid:
       // Kerewan and Mansa Konko both stepped down onto the same line.
       spots.push({ cx: nx, cy: at, r: Math.max(w, size) / 2 });
     }
+
+    /*
+     * A handful of towns, as landmarks.
+     *
+     * The country is drawn with nothing inside it, so a reader who
+     * does not know The Gambia has only the area names to place a
+     * circle by. Smaller and lighter than those names, and dropped
+     * rather than drawn over anything: a landmark that obscures the
+     * data is worse than no landmark.
+     */
+    ctx.textAlign = 'left';
+    ctx.font = `${size * 0.62}px Arial, "Segoe UI", system-ui, sans-serif`;
+    const dot = size * 0.1;
+    // Not a town the area is already named after: every LGA is named
+    // for its own capital, so half the list would have been drawn
+    // twice, once in each size of grey.
+    const named = new Set(shapes.map((sh) => sh.key.toLowerCase()));
+    for (const town of TOWNS.filter((t) => !named.has(t.name.toLowerCase()))) {
+      const [tx, ty] = p.project(town.lon, town.lat);
+      if (tx < 0 || tx > p.width || ty < 0 || ty > p.height) continue;
+      const w = ctx.measureText(town.name).width;
+      const clash = spots.some(
+        (sp) =>
+          sp.cx + sp.r > tx - dot * 2 &&
+          sp.cx - sp.r < tx + w + dot * 2 &&
+          Math.abs(sp.cy - ty) < sp.r + size * 0.5,
+      );
+      if (clash) continue;
+      ctx.fillStyle = '#9AA6B0';
+      ctx.beginPath();
+      ctx.arc(tx, ty, dot, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText(town.name, tx + dot * 2.2, ty);
+      spots.push({ cx: tx + w / 2, cy: ty, r: Math.max(w, size) / 2 });
+    }
+    ctx.textAlign = 'center';
   };
 
-  const spotsOf = (p: Projector, which: MapPoint[]): Spot[] =>
+  const spotsOf = (p: Projector, which: MapPoint[], box: Box): Spot[] =>
     spread(
       which.map((point) => {
         const [cx, cy] = p.project(point.lon, point.lat);
         return { cx, cy, r: radiusOf(point.n) };
       }),
+      box,
     );
 
   // Biggest first, so a small circle lands on top of a large one
@@ -746,8 +837,8 @@ export function bubbleMapPng(
   const bySize = (a: MapPoint, b: MapPoint): number => b.n - a.n;
   const onCountry = points.filter((pt) => !inInset(pt.key)).sort(bySize);
   const urban = points.filter((pt) => inInset(pt.key)).sort(bySize);
-  const countrySpots = spotsOf(projector, onCountry);
-  land(projector, countrySpots);
+  const countrySpots = spotsOf(projector, onCountry, { x0: 0, y0: 0, x1: width, y1: country });
+  land(projector, countrySpots, 0, country);
 
   /*
    * One circle, with its figure inside it and no name.
@@ -760,10 +851,37 @@ export function bubbleMapPng(
    */
   const bubble = (point: MapPoint, at: Spot): void => {
     const { cx, cy, r } = at;
+    const fills = sliceFills ?? null;
+    const slices = fills && point.counts ? point.counts : null;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = fill;
     ctx.fill();
+    /*
+     * A question's answers, as wedges of the same circle.
+     *
+     * Four reports from a constituency, three of them Yes, is a circle
+     * three quarters in the Yes colour - which is the thing a shaded
+     * constituency could never say, because it was one shape with one
+     * rate on it and no sense of how few reports that rate rested on.
+     * The size still carries the count.
+     */
+    if (slices) {
+      let from = -Math.PI / 2;
+      slices.forEach((count, i) => {
+        if (count.n === 0) return;
+        const to = from + (count.n / point.n) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, from, to);
+        ctx.closePath();
+        ctx.fillStyle = hashHex(fills![i % fills!.length]!);
+        ctx.fill();
+        from = to;
+      });
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.strokeStyle = '#FFFFFF';
     ctx.lineWidth = Math.max(1, size / 12);
     ctx.stroke();
@@ -771,9 +889,22 @@ export function bubbleMapPng(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `700 ${size * 0.8}px Arial, "Segoe UI", system-ui, sans-serif`;
+    /*
+     * The figure is outlined where the circle is a pie.
+     *
+     * White on one fill is the one thing on the page nobody can read
+     * when the wedge beside it is pale, and a circle of two answers
+     * has both colours under the digit. The dark outline under the
+     * white holds on either.
+     */
+    if (slices) {
+      ctx.lineWidth = Math.max(1.5, size / 5);
+      ctx.strokeStyle = 'rgba(26, 36, 48, 0.9)';
+      ctx.lineJoin = 'round';
+      ctx.strokeText(String(point.n), cx, cy);
+    }
     ctx.fillStyle = '#FFFFFF';
-    if (r > size * 0.62) ctx.fillText(String(point.n), cx, cy);
-
+    ctx.fillText(String(point.n), cx, cy);
   };
 
   onCountry.forEach((point, i) => bubble(point, countrySpots[i]!));
@@ -817,8 +948,8 @@ export function bubbleMapPng(
       return [x0 + px, y0 + py];
     },
   };
-  const urbanSpots = spotsOf(inset, urban);
-  land(inset, urbanSpots);
+  const urbanSpots = spotsOf(inset, urban, { x0, y0, x1: x0 + insetW, y1: y0 + insetH });
+  land(inset, urbanSpots, y0, y0 + insetH);
   urban.forEach((point, i) => bubble(point, urbanSpots[i]!));
   ctx.restore();
   ctx.strokeStyle = 'rgba(93, 107, 118, 0.85)';

@@ -675,3 +675,35 @@ export function inInset(name: string): boolean {
   const code = lgaLookup.get(key(name));
   return code !== undefined && INSET_LGAS.includes(code);
 }
+
+/**
+ * A handful of towns, as landmarks on an otherwise empty country.
+ *
+ * The maps draw real boundaries and nothing inside them, so a reader
+ * who does not know The Gambia has only the area names to go on. These
+ * are the places a Gambian reader would use to orient themselves,
+ * drawn small and grey under everything else.
+ *
+ * `[name, longitude, latitude]`, and the positions are approximate -
+ * hand-placed from general knowledge rather than taken from a
+ * gazetteer file, which is why there are twelve of them and not fifty.
+ * Each one was checked against the LGA boundaries and sits inside its
+ * own area or within ten metres of the bank of the river, which is
+ * where the boundary runs. Barra and Kaur were dropped for failing
+ * that check by a kilometre or more. If a proper gazetteer turns up,
+ * this list is the only thing that changes.
+ */
+export const TOWNS: { name: string; lon: number; lat: number }[] = [
+  { name: 'Banjul', lon: -16.579, lat: 13.4549 },
+  { name: 'Serekunda', lon: -16.6781, lat: 13.4383 },
+  { name: 'Brikama', lon: -16.6494, lat: 13.2714 },
+  { name: 'Gunjur', lon: -16.7339, lat: 13.1911 },
+  { name: 'Kerewan', lon: -16.09, lat: 13.495 },
+  { name: 'Farafenni', lon: -15.6, lat: 13.5667 },
+  { name: 'Soma', lon: -15.5333, lat: 13.4 },
+  { name: 'Kuntaur', lon: -14.8833, lat: 13.6667 },
+  { name: 'Janjanbureh', lon: -14.7667, lat: 13.54 },
+  { name: 'Bansang', lon: -14.65, lat: 13.4333 },
+  { name: 'Basse', lon: -14.2167, lat: 13.3167 },
+  { name: 'Fatoto', lon: -13.9667, lat: 13.3833 },
+];

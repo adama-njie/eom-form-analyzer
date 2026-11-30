@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 325 tests
+npm test           # vitest, 331 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 282 tests and skips 43. Everything
+the file is absent, so a fresh clone runs 288 tests and skips 43. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -122,13 +122,30 @@ geography.
   the map explained a thing the picture had already said - a circle
   with 2 in it is two reports. **The areas are named instead**, in the
   muted grey, drawn before the circles and stepped up or down until
-  clear of every circle and of the name placed before it.
+  clear of every circle and of the name placed before it - and never
+  off the edge of its own panel. Kuntaur's circle sits on Kuntaur's
+  centroid, so the name stepped up and out of the drawing, where it
+  came out as a row of clipped stumps: a name half there reads as a
+  fault in the picture.
+  **And a handful of towns are named**, smaller and lighter again -
+  `TOWNS` in `gambia.ts`, approximate and checked against the
+  boundaries, with any town its own area is already named after left
+  off. The country was drawn with nothing inside it, so a reader who
+  does not know The Gambia had only the eight area names to place a
+  circle by. A town is dropped rather than drawn over anything: a
+  landmark that obscures the data is worse than no landmark.
   **Circles are pushed off one another where they overlap.**
   Latrikunda Sabiji, Serekunda, Tallinding Kunjang and Bundungka Kunda
   are inside two kilometres of each other and Jeshwang and Serekunda
   West are 700 metres apart, so even in the inset they land on top of
   one another. A circle moved a kilometre off its own point is worth
   more than two that cannot be read.
+  **And held inside their own panel.** The spreading has real work to
+  do in the inset, and it pushed a circle up under the "Greater
+  Banjul" heading and another out through the left edge, where the
+  clip drew them as blue stubs - which reads as a fault in the picture
+  rather than as data. Each pass puts them back inside the box, so the
+  next one spreads what the edge has just pushed together.
   **Greater Banjul is drawn again beside the country** - `INSET_BOX`,
   Banjul and Kanifing, a hundredth of the land and a sixth of the
   electorate - with a locator box and two leader lines, because
@@ -138,11 +155,24 @@ geography.
   the page knows what the heading left.
   **Counts, never rates.** The coverage map counts reports;
   `addAnswerConstituencyMapSlide` follows each shaded area map with
-  the same answer counted by constituency. A constituency often holds
-  one report, and shading it "100%" off a single observer is the
+  the same question counted by constituency. A constituency often
+  holds one report, and shading it "100%" off a single observer is the
   figure this tool exists not to print, while a circle with 1 in it is
   exactly true. The Map tab still shades a question by area and not
   below it.
+  **A question's circles are pies.** Every answer, as a wedge, and not
+  only the one the area map shades: four reports from a constituency,
+  three of them Yes, is a circle three quarters in the Yes colour, and
+  that is a composition a reader can trust in a way a rate off four
+  reports is not. The colours are `answerFills`, so Yes is the deep
+  blue here exactly as on every chart in the deck, and the size still
+  carries the count with the figure written inside it - in white over
+  a dark outline, because the wedge under the digit may be the pale
+  one. **The key comes back with them**: a one-colour circle needs
+  none, since a circle with 2 in it is two reports, but a wedge of a
+  colour nobody has named says nothing at all. It is `addLegendRow` on
+  the slide rather than anything drawn into the picture, so the map is
+  sized against what the key leaves.
   **The coordinates are not the IEC's.** The constituency names and
   the polling-stream numbers behind them are; the points are compiled
   from third-party gazetteers. Nothing should describe them as
@@ -352,6 +382,32 @@ geography.
   reading taken against a clock time, so "people who voted with a duty
   certificate" stays the count it is. The voter list itself also stays a
   count, because summing it is a real figure.
+- **A campaign is read day by day.** `byCampaignDay` and
+  `addCampaignDaySlide`: a column per day of the campaign, segmented
+  by how big the event was - "B.7 Estimated number of participants" -
+  and, on a page of its own, by what it cost - "B.6 Relative cost of
+  the event". They are the two things the form asks about the event
+  itself rather than about the conduct of it, and read across the
+  calendar they are the picture of a campaign: whether the crowds came
+  in the last week, whether the costly rallies waited for the official
+  period. Matched on the wording and on nothing else, because every
+  categorical question on the form could be drawn by day and sixty
+  such pages would bury the two worth having, and only where the
+  answers are a fixed set - a number would have to be banded first,
+  and "B.8 Estimated % of female participants" is a rate with a page
+  of its own.
+  **Counts, not shares**, for the reason the constituency circles are:
+  a day often holds one event, and "100% high cost" off a single rally
+  is the figure this tool exists not to print.
+  **Every day between the first and the last is on the axis**, so a
+  day nobody observed is a gap a reader can see rather than a day
+  missing from the calendar - unless one mistyped date has made the
+  span a year, where only the days that hold something are drawn.
+  **The faint dashed rule is the start of the official campaign
+  period**, drawn between the day before it and the day itself, and
+  the line under the heading says so: a rule across a chart that
+  nothing explains is a mark a reader has to guess at. `CAMPAIGN_START`
+  in `period.ts` is still the one place that date is written.
 - **A worked-out percentage says what it is a share of.** The hedge this
   tool removed was "mean of 36 estimates" beside a figure the form asked
   for as a percentage. "As a share of voters on the voter list" under a
@@ -445,7 +501,10 @@ geography.
   dialogue, which counts the pages before the analyst presses the button.
   A question the shares page cannot hold keeps its counting page - more
   than five answers, a number in ranges, a cloud of words - and so does
-  a question broken down by party, which the shares page does not draw.
+  a question broken down by party, even now that the shares page has a
+  party panel of its own: the ring and the two stacked charts beside it
+  are read differently - counts per party and per area, against shares
+  of each - and a campaign report is read for both.
   A count of a few things - "E.1 How many polling staff members are
   present", answered 1 to 5 and banded one value to a band - is a
   composition like any other and gets the shares page instead of its
@@ -467,9 +526,12 @@ geography.
   findings ranked highest: "Is there a long queue outside?" matches no
   problem keyword, so the one question a reader most wants on a map was
   the one question never put there.
-- **A question's shares are the nation, the kind of station, and each
-  area, as 100% stacked columns.** `sharesAcross`, drawn by
-  `addSharesSlide`, which is the reference deck's page for a question.
+- **A question's shares are the nation, the kind of station, each
+  party and each area, as 100% stacked columns.** `sharesAcross`,
+  drawn by `addSharesSlide`, which is the reference deck's page for a
+  question. The party panel is drawn where the file names parties -
+  the campaign form - and left out where it does not, which is every
+  polling-day form.
   Counts cannot be compared between an area holding eighty reports and
   one holding nine, and the columns are of reports rather than of
   answers, so NA is a segment and every column is full height - a
