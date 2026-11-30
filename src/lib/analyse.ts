@@ -12,7 +12,6 @@ import {
   LGAS,
   TOTAL_REGISTERED_2026,
   areaUnits,
-  CONSTITUENCY_UNITS,
   DEPLOYMENT,
   deployedTeams,
   lgaName,
@@ -20,7 +19,7 @@ import {
   resolveLga,
   teamKey,
   unitCodeFor,
-  unitOfConstituency,
+  pointOf,
   type AreaUnit,
   type Division,
   type LgaCode,
@@ -1547,43 +1546,81 @@ export function reportsByPlace(dataset: Dataset, rowFilter?: boolean[]): PlaceRa
 }
 
 /**
- * Reports per shape on the constituency map.
+ * One constituency's reports, and where to draw them.
  *
- * Keyed by the map unit rather than by the constituency, because nine
- * of the fifty-three share a shape with their neighbours. A unit
- * nobody reported from is `null` rather than nought, as on every other
- * map: "nobody observed here" and "nobody found anything here" are
- * different statements. See `CONSTITUENCY_UNITS`.
+ * Only the constituencies heard from: the map is a circle on each,
+ * and the ground behind them is the country. A constituency with no
+ * reports has no circle, which is the same statement the hatching
+ * made on the area map - "nobody observed here" - without pretending
+ * to shade it.
  */
-export function reportsByUnit(dataset: Dataset, rowFilter?: boolean[]): PlaceRate[] {
-  const counts = new Map<string, number>();
-  dataset.table.rows.forEach((_row, i) => {
-    if (rowFilter && !rowFilter[i]) return;
-    const named = dataset.rowConstituency[i];
-    const unit = named ? unitOfConstituency(named) : null;
-    if (unit) counts.set(unit, (counts.get(unit) ?? 0) + 1);
-  });
-  return CONSTITUENCY_UNITS.map((u) => {
-    const n = counts.get(u.key) ?? 0;
-    return { place: u.key, total: n, n, pct: n > 0 ? n : null };
-  });
+export interface ConstituencyPoint {
+  /** The gazetteer's name for it. */
+  key: string;
+  label: string;
+  n: number;
+  lon: number;
+  lat: number;
 }
 
 /**
- * The constituencies that were observed, for the bubble map.
+ * The constituencies that were observed, with their reference points.
  *
- * Only the ones with reports: the map draws a circle per constituency
- * heard from, and the ground behind them is the country, not 46
- * outlines.
+ * Grouped by the resolved name, so "Serekunda west" and "Serrekunda
+ * West" are one circle. A name the gazetteer does not know - the
+ * observer wrote "Westfield" - has no point and is left off the map;
+ * it is still in the list under it and in the exported table.
  */
 export function constituencyPoints(
   dataset: Dataset,
   rowFilter?: boolean[],
-): { key: string; label: string; n: number }[] {
-  const byKey = new Map(CONSTITUENCY_UNITS.map((u) => [u.key, u]));
-  return reportsByUnit(dataset, rowFilter)
-    .filter((r) => r.pct !== null)
-    .map((r) => ({ key: r.place, label: byKey.get(r.place)?.label ?? r.place, n: r.n }));
+): ConstituencyPoint[] {
+  const counts = new Map<string, number>();
+  dataset.table.rows.forEach((_row, i) => {
+    if (rowFilter && !rowFilter[i]) return;
+    const named = dataset.rowConstituency[i];
+    if (named) counts.set(named, (counts.get(named) ?? 0) + 1);
+  });
+  return ALL_CONSTITUENCIES.flatMap((name) => {
+    const n = counts.get(name) ?? 0;
+    const at = pointOf(name);
+    if (n === 0 || !at) return [];
+    return [{ key: name, label: name, n, lon: at[0], lat: at[1] }];
+  });
+}
+
+/**
+ * The constituencies an answer came from, with their points.
+ *
+ * The same circles as the coverage map, counting one answer rather
+ * than every report: "where did the Yes answers come from" is the
+ * question a reader asks of the area map and then asks again one
+ * division down. A count rather than a rate, deliberately - a
+ * constituency often holds a single report, and "100%" off one
+ * observer is the figure this tool exists not to print, while "1" is
+ * exactly true.
+ */
+export function answerPoints(
+  dataset: Dataset,
+  question: Question,
+  answers: string[],
+  rowFilter?: boolean[],
+): ConstituencyPoint[] {
+  const wanted = new Set(answers);
+  const counts = new Map<string, number>();
+  dataset.table.rows.forEach((row, i) => {
+    if (rowFilter && !rowFilter[i]) return;
+    const named = dataset.rowConstituency[i];
+    if (!named) return;
+    if (!answersFor(question, row).some((a) => wanted.has(a))) return;
+    counts.set(named, (counts.get(named) ?? 0) + 1);
+  });
+  return ALL_CONSTITUENCIES.flatMap((name) => {
+    const n = counts.get(name) ?? 0;
+    const at = pointOf(name);
+    if (n === 0 || !at) return [];
+    return [{ key: name, label: name, n, lon: at[0], lat: at[1] }];
+  });
 }
 
 /**
@@ -1594,8 +1631,7 @@ export function constituencyPoints(
  * would draw an empty country, which says the mission observed nowhere.
  */
 export function mapsConstituencies(dataset: Dataset, rowFilter?: boolean[]): boolean {
-  if (!dataset.geo) return false;
-  return reportsByUnit(dataset, rowFilter).some((r) => r.pct !== null);
+  return dataset.geo && constituencyPoints(dataset, rowFilter).length > 0;
 }
 
 /* ------------------------------------------------------------------ */

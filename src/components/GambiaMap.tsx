@@ -1,14 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { PlaceRate } from '@/lib/analyse';
-import {
-  AREA_WORDS,
-  areaShapes,
-  CONSTITUENCY_UNITS,
-  inInset,
-  INSET_BOX,
-  type Division,
-  type MapUnit,
-} from '@/lib/gambia';
+import { AREA_WORDS, areaShapes, inInset, INSET_BOX, type Division } from '@/lib/gambia';
 import {
   fitProjector,
   labelPoint,
@@ -45,14 +37,6 @@ export interface MapProps {
   compact?: boolean;
   /** Which division the file counts: eight LGAs, or seven regions. */
   division?: Division;
-  /**
-   * The shapes to draw, where they are not the areas.
-   *
-   * The constituency map passes its forty-six units, and only the ones
-   * that were observed are named: forty-six names will not fit a
-   * country thirty miles across, and the hatching says the rest.
-   */
-  units?: MapUnit[];
 }
 
 export function GambiaMap({
@@ -63,13 +47,12 @@ export function GambiaMap({
   onSelect,
   compact,
   division = 'lga',
-  units,
 }: MapProps) {
   const titleId = useId();
   const [hover, setHover] = useState<string | null>(null);
 
   const projector = useMemo(() => makeProjector(VIEW_W), []);
-  const shapes = useMemo(() => units ?? areaShapes(division), [units, division]);
+  const shapes = useMemo(() => areaShapes(division), [division]);
   const byPlace = useMemo(() => new Map(rates.map((r) => [r.place, r])), [rates]);
 
   const max = useMemo(() => {
@@ -161,7 +144,6 @@ export function GambiaMap({
           drawn.map(({ key, name, label, width }) => {
             const r = byPlace.get(key);
             const has = r && r.pct !== null;
-            if (units && !has) return null;
             const size = 15;
             /*
              * A name wider than the shape it names is dropped.
@@ -172,7 +154,7 @@ export function GambiaMap({
              * read. The figure stays, the name is on hover, and the
              * list below the map names them all.
              */
-            const fits = !units || name.length * size * 0.55 <= width;
+            const fits = name.length * size * 0.55 <= width;
             return (
               <g key={`t-${key}`} pointerEvents="none">
                 {fits && (
@@ -304,11 +286,13 @@ export function MapTable({
 
 /* ------------------------------------------------------------------ */
 
-/** One constituency's reports. */
+/** One constituency's reports, and where to draw them. */
 export interface BubblePoint {
   key: string;
   label: string;
   n: number;
+  lon: number;
+  lat: number;
 }
 
 /**
@@ -334,7 +318,6 @@ export function BubbleMap({
 
   const projector = useMemo(() => makeProjector(VIEW_W), []);
   const shapes = useMemo(() => areaShapes(division), [division]);
-  const units = useMemo(() => new Map(CONSTITUENCY_UNITS.map((u) => [u.key, u])), []);
 
   const size = VIEW_W / 45;
   const gap = size * 0.8;
@@ -369,16 +352,10 @@ export function BubbleMap({
   const rMax = size * 0.95;
   const radiusOf = (n: number): number => rMin + (rMax - rMin) * Math.sqrt(n / biggest);
 
-  const circles = (p: Projector, which: BubblePoint[]) =>
-    // Biggest first, so a small circle lands on top of a large one
-    // rather than inside it.
-    [...which]
-      .sort((a, b) => b.n - a.n)
-      .map((point) => {
-        const unit = units.get(point.key);
-        if (!unit) return null;
-        const [cx, cy] = p.project(...shapeCentre(unit.shape));
-        const r = radiusOf(point.n);
+  const circles = (p: Projector, which: BubblePoint[], spots: { cx: number; cy: number; r: number }[]) =>
+    which
+      .map((point, i) => {
+        const { cx, cy, r } = spots[i]!;
         return (
           <g
             key={`${p === projector ? 'c' : 'i'}-${point.key}`}
@@ -421,13 +398,46 @@ export function BubbleMap({
    * says where a reader is looking. An area too narrow for its own
    * name goes without one; Banjul and Kanifing are named in the inset.
    */
+  /*
+   * Circles pushed off one another where they would overlap, as the
+   * deck does it. Latrikunda Sabiji, Serekunda, Tallinding Kunjang
+   * and Bundungka Kunda are inside two kilometres of each other, so
+   * even in the inset their circles sit on top of one another.
+   */
+  const spread = (spots: { cx: number; cy: number; r: number }[]) => {
+    const out = spots.map((sp) => ({ ...sp }));
+    const gap = size * 0.12;
+    for (let step = 0; step < 80; step += 1) {
+      let moved = false;
+      for (let i = 0; i < out.length; i += 1) {
+        for (let j = i + 1; j < out.length; j += 1) {
+          const a = out[i]!;
+          const b = out[j]!;
+          const dx = b.cx - a.cx;
+          const dy = b.cy - a.cy;
+          const d = Math.hypot(dx, dy) || 0.01;
+          const want = a.r + b.r + gap;
+          if (d >= want) continue;
+          const push = (want - d) / 2;
+          a.cx -= (dx / d) * push;
+          a.cy -= (dy / d) * push;
+          b.cx += (dx / d) * push;
+          b.cy += (dy / d) * push;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return out;
+  };
+
   const spotsOf = (p: Projector, which: BubblePoint[]) =>
-    which.flatMap((point) => {
-      const unit = units.get(point.key);
-      if (!unit) return [];
-      const [cx, cy] = p.project(...shapeCentre(unit.shape));
-      return [{ cx, cy, r: radiusOf(point.n) }];
-    });
+    spread(
+      which.map((point) => {
+        const [cx, cy] = p.project(point.lon, point.lat);
+        return { cx, cy, r: radiusOf(point.n) };
+      }),
+    );
 
   const land = (
     p: Projector,
@@ -482,8 +492,12 @@ export function BubbleMap({
       .filter((n) => n !== null),
   ];
 
-  const onCountry = points.filter((p) => !inInset(p.key));
-  const urban = points.filter((p) => inInset(p.key));
+  // Biggest first, so a small circle lands on top of a large one.
+  const bySize = (a: BubblePoint, b: BubblePoint) => b.n - a.n;
+  const onCountry = [...points].filter((p) => !inInset(p.key)).sort(bySize);
+  const urban = [...points].filter((p) => inInset(p.key)).sort(bySize);
+  const countrySpots = spotsOf(projector, onCountry);
+  const urbanSpots = spotsOf(inset, urban);
   const [bx1, by1] = projector.project(bminLon, bmaxLat);
   const [bx2, by2] = projector.project(bmaxLon, bminLat);
   const hovered = points.find((p) => p.key === hover);
@@ -506,8 +520,8 @@ export function BubbleMap({
           </clipPath>
         </defs>
 
-        {land(projector, 'c', spotsOf(projector, onCountry))}
-        {circles(projector, onCountry)}
+        {land(projector, 'c', countrySpots)}
+        {circles(projector, onCountry, countrySpots)}
 
         {/* The box on the country saying where the inset is: without it
             a reader has a second map of somewhere and no way of telling
@@ -537,8 +551,8 @@ export function BubbleMap({
         </text>
 
         <g clipPath={`url(#${titleId}-inset)`}>
-          {land(inset, 'i', spotsOf(inset, urban))}
-          {circles(inset, urban)}
+          {land(inset, 'i', urbanSpots)}
+          {circles(inset, urban, urbanSpots)}
         </g>
         <rect
           x={x0}

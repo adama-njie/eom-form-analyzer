@@ -20,6 +20,7 @@ import {
   scoreLabel,
   sectionOverviews,
   sharesAcross,
+  answerPoints,
   constituencyPoints,
   isTeamQuestion,
   namesStations,
@@ -726,8 +727,8 @@ function addConstituencyMapSlide(
   if (!dataset.geo || points.length === 0) return;
   const s = pptx.addSlide({ masterName: 'BASE' });
   const top = heading(s, 'Reports by constituency');
-  const img = bubbleMapPng(points, 1400, ACCENT_DEEP, dataset.division);
   const w = CONTENT.w;
+  const img = bubbleMapPng(points, 1400, ACCENT_DEEP, dataset.division, (PAD.bottom - top) / w);
   const h = (w / img.width) * img.height;
   s.addImage({
     data: `data:image/png;base64,${toBase64(img.data)}`,
@@ -758,6 +759,45 @@ export function axisTop(max: number, cap = Infinity): number {
  */
 export function mapShade(rated: boolean): string {
   return rated ? FLAG : ACCENT_DEEP;
+}
+
+/**
+ * The same answer one division down, as circles on the constituencies.
+ *
+ * The area map shades where an answer was common; this says which
+ * constituencies those reports actually came from, which is the next
+ * thing a reader asks and the thing the area map cannot show - Brikama
+ * is twelve constituencies.
+ *
+ * A count, not a rate. A constituency often holds a single report, and
+ * shading it "100%" off one observer is the figure this tool exists
+ * not to print, while a circle with 1 in it is exactly true.
+ */
+function addAnswerConstituencyMapSlide(
+  pptx: PptxGenJS,
+  dataset: Dataset,
+  q: Question,
+  shaded: string[],
+  filter: boolean[] | undefined,
+): void {
+  if (!dataset.geo) return;
+  const points = answerPoints(dataset, q, shaded, filter);
+  if (points.length === 0) return;
+  const s = pptx.addSlide({ masterName: 'BASE' });
+  // The one line a map is allowed, and it states the unit: without it
+  // a circle of 2 could be two reports or two of anything.
+  const top = heading(
+    s,
+    `${q.code} ${q.label}`.trim(),
+    `Reports answering ${shaded.join(' or ').toLowerCase()}, by constituency.`,
+  );
+  const w = CONTENT.w;
+  const img = bubbleMapPng(points, 1400, ACCENT_DEEP, dataset.division, (PAD.bottom - top) / w);
+  const h = (w / img.width) * img.height;
+  s.addImage({
+    data: `data:image/png;base64,${toBase64(img.data)}`,
+    ...place({ x: PAD.x, y: top, w, h }, 'answer constituency map'),
+  });
 }
 
 /**
@@ -1060,8 +1100,16 @@ function addQuestionSlides(
           addMapSlide(pptx, dataset, filter);
           addConstituencyMapSlide(pptx, dataset, filter);
         }
-        else if (kind === 'rate') addRateMapSlide(pptx, dataset, filter, p);
-        else if (kind === 'poor') addRateMapSlide(pptx, dataset, filter, p, poorLabels(p.q));
+        else if (kind === 'rate') {
+          addRateMapSlide(pptx, dataset, filter, p);
+          // And the same answer by constituency, which the areas cannot
+          // show: Brikama is twelve of them.
+          const shaded = isInverted(p.q.label) ? 'No' : 'Yes';
+          addAnswerConstituencyMapSlide(pptx, dataset, p.q, [shaded], filter);
+        } else if (kind === 'poor') {
+          addRateMapSlide(pptx, dataset, filter, p, poorLabels(p.q));
+          addAnswerConstituencyMapSlide(pptx, dataset, p.q, poorLabels(p.q), filter);
+        }
         else if (kind === 'pie') addPieMapSlide(pptx, dataset, p);
       }
       if (!sharesFirst) addSharesSlide(pptx, p);
@@ -1227,7 +1275,9 @@ function addRatingHourSlide(
   const top = heading(s, `${q.code} ${q.label}`.trim());
   const colours = read.answers.map((label, i) => colourFor(label, i, q.scale));
 
-  const legendH = 0.46;
+  // As many rows as the answers need, so a wide legend takes room
+  // from the chart rather than running off the slide.
+  const legendH = LEGEND_ROW * legendRows(read.answers, CONTENT.w).length;
   const totalH = (TYPE.category * 1.7) / 72;
   const band = ((TYPE.category * 1.4) / 72) * 2.4;
   const frameH = PAD.bottom - legendH - top;
@@ -1397,7 +1447,7 @@ function addSharesSlide(pptx: PptxGenJS, planned: Planned): void {
    * are the same height and can be read across. The legend is the same
    * for all three, so it belongs to the slide.
    */
-  const legendH = 0.46;
+  const legendH = LEGEND_ROW * legendRows(shares.answers, CONTENT.w).length;
   /** The row of bases, above the columns rather than under them. */
   const baseH = (TYPE.category * 1.7) / 72;
 
@@ -1540,6 +1590,49 @@ export function labelBand(panel: SharePanel, w: number): { height: number; rotat
  * everywhere else PowerPoint's own legend is better, because it follows
  * the chart when the briefing team edits it.
  */
+const LEGEND_SWATCH = 0.2;
+const LEGEND_GAP = 0.11;
+const LEGEND_SPACE = 0.3;
+/** The height one row of the legend takes. */
+export const LEGEND_ROW = 0.46;
+
+/*
+ * Room for the widest Arial a label is likely to be, not the average.
+ * At half the point size a character fits the average and "Sometimes"
+ * came out as "Sometim" over "es": a legend entry is one line or it is
+ * not a legend, so `wrap` is off and the room is measured generously.
+ */
+const legendWidth = (label: string): number =>
+  LEGEND_SWATCH + LEGEND_GAP + (label.length * TYPE.legend * 0.62) / 72 + 0.1;
+
+/**
+ * The legend's entries, packed into the rows they need.
+ *
+ * One row until one row will not hold them. "B.4 Which
+ * candidate/party/coalition organised this event" is answered by five
+ * alliances, one of them "Team Gambia Alliance", and laid along a
+ * single row they came to 13.9 inches on a 13.3-inch slide - so
+ * `place` threw and the whole deck refused to build rather than one
+ * page coming out wrong. A legend that needs two rows takes two.
+ */
+export function legendRows(labels: string[], width: number): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let used = 0;
+  for (const label of labels) {
+    const need = legendWidth(label) + (row.length > 0 ? LEGEND_SPACE : 0);
+    if (row.length > 0 && used + need > width) {
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+    used += legendWidth(label) + (row.length > 0 ? LEGEND_SPACE : 0);
+    row.push(label);
+  }
+  if (row.length > 0) rows.push(row);
+  return rows;
+}
+
 function addLegendRow(
   pptx: PptxGenJS,
   slide: PptxGenJS.Slide,
@@ -1547,34 +1640,40 @@ function addLegendRow(
   colours: string[],
   box: { x: number; y: number; w: number; h: number },
 ): void {
-  const swatch = 0.2;
-  const gap = 0.11;
-  const space = 0.3;
-  /*
-   * Room for the widest Arial a label is likely to be, not the average.
-   * At half the point size a character fits the average and "Sometimes"
-   * came out as "Sometim" over "es": a legend is one line or it is not a
-   * legend, which is what `wrap` below settles.
-   */
-  const textW = (label: string) => (label.length * TYPE.legend * 0.62) / 72 + 0.1;
-  const widths = labels.map((l) => swatch + gap + textW(l));
-  const total = widths.reduce((a, w) => a + w, 0) + space * (labels.length - 1);
-  let x = box.x + Math.max(0, (box.w - total) / 2);
-  labels.forEach((label, i) => {
-    slide.addShape(pptx.ShapeType.rect, {
-      ...place({ x, y: box.y + (box.h - swatch) / 2, w: swatch, h: swatch }, 'legend key'),
-      fill: { color: colours[i % colours.length]! },
-      line: { color: colours[i % colours.length]! },
-    });
-    slide.addText(label, {
-      ...place(
-        { x: x + swatch + gap, y: box.y, w: textW(label) + 0.12, h: box.h },
-        'legend label',
-      ),
-      fontSize: TYPE.legend, color: MUTED, fontFace: FONT, valign: 'middle',
-      wrap: false,
-    });
-    x += widths[i]! + space;
+  const rows = legendRows(labels, box.w);
+  const rowH = box.h / rows.length;
+  let i = 0;
+  rows.forEach((row, r) => {
+    const widths = row.map(legendWidth);
+    const total = widths.reduce((a, w) => a + w, 0) + LEGEND_SPACE * (row.length - 1);
+    let x = box.x + Math.max(0, (box.w - total) / 2);
+    const y = box.y + r * rowH;
+    for (const label of row) {
+      const colour = colours[i % colours.length]!;
+      slide.addShape(pptx.ShapeType.rect, {
+        ...place(
+          { x, y: y + (rowH - LEGEND_SWATCH) / 2, w: LEGEND_SWATCH, h: LEGEND_SWATCH },
+          'legend key',
+        ),
+        fill: { color: colour },
+        line: { color: colour },
+      });
+      slide.addText(label, {
+        ...place(
+          {
+            x: x + LEGEND_SWATCH + LEGEND_GAP,
+            y,
+            w: legendWidth(label) - LEGEND_SWATCH - LEGEND_GAP + 0.02,
+            h: rowH,
+          },
+          'legend label',
+        ),
+        fontSize: TYPE.legend, color: MUTED, fontFace: FONT, valign: 'middle',
+        wrap: false,
+      });
+      x += legendWidth(label) + LEGEND_SPACE;
+      i += 1;
+    }
   });
 }
 

@@ -4,17 +4,11 @@ import {
   analyse,
   buildDataset,
   constituencyCoverage,
+  answerPoints,
   constituencyPoints,
   mapsConstituencies,
-  reportsByUnit,
 } from './analyse';
-import {
-  ALL_CONSTITUENCIES,
-  CONSTITUENCY_UNITS,
-  inInset,
-  INSET_UNITS,
-  unitOfConstituency,
-} from './gambia';
+import { ALL_CONSTITUENCIES, CONSTITUENCY_POINTS, inInset, pointOf } from './gambia';
 import { buildDeck } from './pptx';
 import { inferSchema, toTable } from './schema';
 import { defaultSelection, exportableQuestions, questionKey } from './selection';
@@ -183,55 +177,35 @@ describe('the deck', () => {
 });
 
 describe('constituencies on the map', () => {
-  it('gives every one of the 53 a shape, in 46 units', () => {
+  it('has a point for every one of the 53', () => {
     /*
-     * Forty-four constituencies are one district and carry its name;
-     * the other nine were made by splitting three old districts in the
-     * two towns, and are drawn as the two shapes those splits came
-     * from. Nothing in the country is left white.
+     * Points rather than boundaries, which is the whole reason this
+     * works: the published boundaries are the 48 districts, and the
+     * nine constituencies in Serrekunda and the Kombos were made by
+     * splitting three of them, so a shaded map could only draw those
+     * nine as two blobs.
      */
-    expect(CONSTITUENCY_UNITS).toHaveLength(46);
-    const uncovered = ALL_CONSTITUENCIES.filter((c) => unitOfConstituency(c) === null);
-    expect(uncovered).toEqual([]);
-    const alone = CONSTITUENCY_UNITS.filter((u) => u.constituencies.length === 1);
-    expect(alone).toHaveLength(44);
+    expect(Object.keys(CONSTITUENCY_POINTS)).toHaveLength(53);
+    const missing = ALL_CONSTITUENCIES.filter((c) => pointOf(c) === null);
+    expect(missing).toEqual([]);
   });
 
-  it('puts a town constituency in the shape it shares with its neighbours', () => {
-    expect(unitOfConstituency('Latrikunda Sabiji')).toBe('Greater Serrekunda');
-    expect(unitOfConstituency('Brikama North')).toBe('Brikama and Kombo North');
-    // And one that has its own boundary keeps its own name.
-    expect(unitOfConstituency('Bakau')).toBe('Bakau');
+  it('finds a point whatever spelling the observer used', () => {
+    expect(pointOf('Serrekunda West')).toEqual(pointOf('Serekunda West'));
+    expect(pointOf('Lower Nuimi')).toEqual(pointOf('Lower Niumi'));
+    expect(pointOf('Westfield')).toBeNull();
   });
 
-  it('finds a boundary filed under a longer name than the constituency', () => {
-    // The district is "Foni Bintang Karanai"; the constituency is not.
-    const unit = CONSTITUENCY_UNITS.find((u) => u.key === 'Foni Bintang');
-    expect(unit?.shape.rings.length).toBeGreaterThan(0);
-  });
-
-  it('counts the reports into the shape they were filed from', () => {
-    const ds = form();
-    const rates = reportsByUnit(ds);
-    const got = Object.fromEntries(
-      rates.filter((r) => r.pct !== null).map((r) => [r.place, r.n]),
-    );
-    expect(got).toEqual({
-      'Serekunda West': 2,
-      Bakau: 1,
-      Jimara: 1,
-      Kantora: 1,
-      'Foni Bintang': 1,
-    });
-    // "Westfield" is a place rather than a constituency, so it is in no
-    // shape - and a shape with no reports is null, never nought.
-    expect(rates.filter((r) => r.pct === null)).toHaveLength(41);
+  it('draws Banjul and Kanifing in the inset, and the Kombos where they are', () => {
+    // Jeshwang and Serekunda West are 700 metres apart: at national
+    // scale their circles land on top of one another.
+    expect(inInset('Latrikunda Sabiji')).toBe(true);
+    expect(inInset('Banjul North')).toBe(true);
+    expect(inInset('Brikama North')).toBe(false);
+    expect(inInset('Basse')).toBe(false);
   });
 
   it('gives the map a circle for each constituency heard from, and no others', () => {
-    // The map draws circles, not shaded shapes: 46 shapes on a country
-    // thirty miles across is mostly hatching, and the observed ones
-    // are ribbons too thin to hold a name.
     const points = constituencyPoints(form());
     expect(points.map((p) => `${p.label} ${p.n}`).sort()).toEqual([
       'Bakau 1',
@@ -240,25 +214,25 @@ describe('constituencies on the map', () => {
       'Kantora 1',
       'Serekunda West 2',
     ]);
+    // Every circle has somewhere to be drawn.
+    expect(points.every((p) => Number.isFinite(p.lon) && Number.isFinite(p.lat))).toBe(true);
   });
 
-  it('puts Banjul and Kanifing in the inset, and leaves the Kombos on the country', () => {
+  it('counts one answer by constituency, as a count and not a rate', () => {
     /*
-     * The two together are a hundredth of the land and a sixth of the
-     * electorate, so at national scale they are a few pixels across.
-     * The Brikama townships are big enough to hold a circle where they
-     * are, and taking them in made the inset taller than the country.
+     * A constituency often holds a single report, and shading it
+     * "100%" off one observer is the figure this tool exists not to
+     * print; a circle with 1 in it is exactly true.
      */
-    expect(INSET_UNITS.map((u) => u.key)).toEqual([
-      'Banjul North',
-      'Banjul Central',
-      'Banjul South',
-      'Bakau',
-      'Jeshwang',
-      'Greater Serrekunda',
-      'Serekunda West',
+    const ds = form();
+    const q = ds.questions.find((x) => x.code === 'B.5')!;
+    const yes = answerPoints(ds, q, ['Yes']);
+    expect(yes.map((p) => `${p.label} ${p.n}`).sort()).toEqual([
+      'Bakau 1',
+      'Foni Bintang 1',
+      'Kantora 1',
+      'Serekunda West 1',
     ]);
-    expect(inInset('Brikama and Kombo North')).toBe(false);
   });
 
   it('draws no constituency map for a form from another country', () => {

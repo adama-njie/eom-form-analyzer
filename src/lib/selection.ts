@@ -18,6 +18,7 @@ import {
   poorLabels,
   answeredReports,
   isTeamQuestion,
+  mapsConstituencies,
   namesStations,
   namesStationsOnly,
   poorReports,
@@ -312,6 +313,10 @@ export function countExtraPages(
     // The area's own map is the overview map, moved rather than added.
     const kind = selection.maps ? mapKindFor(dataset, q, b) : null;
     if (kind && kind !== 'area') n += 1;
+    // The shaded answer again by constituency, and the coverage map's
+    // own constituency page where the question names the area.
+    if (kind === 'rate' || kind === 'poor') n += 1;
+    if (kind === 'area' && mapsConstituencies(dataset, filter)) n += 1;
     // The table of the stations the map shades, which is drawn whether
     // or not the maps are.
     if (isRatingQuestion(q)) {

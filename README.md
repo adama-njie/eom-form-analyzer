@@ -288,48 +288,39 @@ other - and the date. The title itself starts as the form's own name, read off t
 rather than the workbook's file name: it is printed on a cover as well as on a file, and
 neither wants to read "campaign-report-20261124-143212.xlsx".
 
-**There is a constituency map, and it took four attempts.** The first two were drawn on
-district boundaries matched by name, and the names did not match: the urban constituencies
-fell out, so the map was blank exactly where the mission was working and the footnote
-explaining that grew longer than anything the picture said.
+**There is a constituency map, and it took five attempts.** The first four were
+choropleths drawn on district boundaries, and they failed for one reason in four
+disguises: the published boundaries are the 48 districts, and the nine constituencies in
+Serrekunda and the Kombos were made by splitting three of them, so those nine could only
+ever be drawn as two blobs - and they hold a third of the electorate and most of the
+reports. Shading 46 shapes on a country thirty miles across was unreadable besides: mostly
+hatching, with the observed ones thin ribbons along the river too narrow to hold a name.
 
-Matched properly the picture is quite different. Forty-four of the 53 constituencies are
-exactly one district and carry its name, once the spellings the two sources differ on are
-folded - Niumi and Nuimi, Baddibu and Badibu, Fulladu and Fuladu, Wulli and Wuli, Jokadou
-and Jokadu - which the gazetteer was already doing for observers' own spellings. The other
-nine were made by splitting three old districts in Serrekunda and the Kombos, and nothing
-published records which part went where. So each of those two clusters is drawn as one
-shape over the constituencies inside it, and the line under the map says so: 46 shapes for
-53 constituencies, every constituency inside exactly one of them, and no white ground
-anywhere in the country.
+The fifth attempt threw the boundaries away. The IEC names a polling site in each of the
+53 constituencies, and a reference-points file places them: eighteen are verified polling
+sites, two probable venues and thirty-three the named locality rather than the facility -
+which is enough, because the map draws a circle to say "reports came from this
+constituency" and not a measurement of where anything happened. A point has none of the
+boundary problem: every constituency gets its own, including the nine.
 
-Shading those shapes was still wrong, which took the fourth attempt to see. Most of the
-country is hatched, the observed ones are ribbons along the river too thin to hold a name,
-and the names therefore ended up in a band underneath joined by leader lines that crossed
-the whole map and still collided with one another. The map is circles now: one on each
-constituency heard from, sized by its reports, over the areas rather than the 46 outlines.
-It carries no constituency names - fifty-three will never fit - so the circle says where
-and how much, and which constituency it is comes from hovering it, from the list under the
-map and from the exported table. The areas underneath are named, because something has to
-say where a reader is looking: in the muted grey, under the circles rather than over them,
-and stepped clear of any circle or name already placed. Greater Banjul is drawn again in a panel beside the country, with
-a box on the country saying which corner it is, because Banjul and Kanifing between them
-are a hundredth of the land and a sixth of the electorate.
+So the map is circles. One on each constituency heard from, the count written inside it,
+sized by that count, over the areas. No constituency names - fifty-three will never fit -
+and no key, because a circle with 2 in it is two reports and a pair of specimen circles
+underneath was explaining what the picture had already said. The areas are named instead,
+in grey under the circles, stepped clear of them. Circles that would overlap are pushed
+off one another: Jeshwang and Serekunda West are 700 metres apart, and a circle moved a
+kilometre off its own point is worth more than two that cannot be read. Greater Banjul is
+drawn again in a panel beside the country, with a box saying which corner it is.
 
-It shows coverage and nothing else. A rate at this level often rests on a single report,
-and a constituency shaded "100%" off one observer is the thing this tool exists not to
-print; where the day was rated badly is still mapped on the areas. Which constituencies
-the mission reached is a real figure whatever the size of the deployment, and it is what a
-map gets looked at for during the day.
+Counts, never rates. The coverage map counts reports; each shaded area map is followed by
+the same answer counted by constituency. A constituency often holds a single report, and
+shading it "100%" off one observer is the thing this tool exists not to print, while a
+circle with 1 in it is exactly true.
 
-**Coverage by constituency left the deck.** It was a slide, a table of all 53 under their
-areas with the register beside the reports, and it worked on the campaign form. On the
-polling-day form it was a table of one area's constituencies: that form asks the question
-in a column per Local Government Area, and the page was built from whichever single
-column resolved most often. The grouping is still on the dashboard, where a reader can
-open an area, filter by it and check it against the register, and the count - 39 of 53 -
-is on the coverage slide. A page in a briefing deck that is quietly a seventh of the
-answer is worse than no page.
+One caution for anyone repeating what the map says: the constituency names and the
+polling-stream numbers behind the points are the IEC's, but the coordinates are compiled
+from third-party gazetteers. They are good enough to put a circle in the right
+constituency and should not be described as official IEC geography.
 
 **A question with a handful of answers also goes on the map.** A shaded map
 can show one answer at a time, so "what type of event was it" needs four maps

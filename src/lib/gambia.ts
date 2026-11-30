@@ -20,7 +20,7 @@
  * Boundaries are real, from geoBoundaries gbOpen, in `../data/boundaries`.
  */
 
-import { DISTRICT_BOUNDARIES, LGA_BOUNDARIES, type BoundaryShape } from '@/data/boundaries';
+import { LGA_BOUNDARIES, type BoundaryShape } from '@/data/boundaries';
 import { boxOf } from './projection';
 
 export type LgaCode = 'BJL' | 'KMC' | 'BRI' | 'KER' | 'MAN' | 'KUN' | 'JAN' | 'BAS';
@@ -557,150 +557,121 @@ export function deployedTeams(type: string): readonly string[] | null {
 /* ------------------------------------------------------------------ */
 
 /**
- * Where a constituency's shape is filed under a longer name.
+ * A point for each of the 53 constituencies.
  *
- * `key` already folds the spellings the two sources differ on -
- * Niumi/Nuimi, Baddibu/Badibu, Fulladu/Fuladu, Wulli/Wuli,
- * Illiassa/Illiasa, Sanjal/Sanjar, Jokadou/Jokadu - which is most of
- * them. This is for the one that differs by a whole word.
+ * From "The Gambia - 2026 IEC Constituency Reference Points": the IEC
+ * names a polling site in each constituency and the point is that site
+ * where a second source places it, the named locality where it does
+ * not. Eighteen are verified polling sites, two probable venues and
+ * thirty-three locality proxies - which is enough, because the map
+ * draws a circle to say "reports came from this constituency" and not
+ * a measurement of where anything happened.
+ *
+ * Points rather than boundaries, and that is the whole reason this
+ * works. The published boundaries are the 48 districts, and the nine
+ * constituencies in Serrekunda and the Kombos were made by splitting
+ * three of them, so a shaded map could only draw those nine as two
+ * blobs. A point does not have that problem: every constituency gets
+ * its own.
+ *
+ * `[longitude, latitude]`, to match the boundary data. Checked against
+ * the LGA boundaries: 52 of the 53 fall inside their own area, and
+ * Upper Fulladu West's point at Galleh Manda sits in the river
+ * channel, which on a map still reads as the right place.
+ *
+ * The coordinates are compiled from third-party gazetteers, not
+ * published by the IEC; the constituency names and the polling-stream
+ * numbers behind them are the IEC's. Nothing should describe these as
+ * official IEC geography.
  */
-const CONSTITUENCY_BOUNDARY: Record<string, string> = {
-  'Foni Bintang': 'Foni Bintang Karanai',
+export const CONSTITUENCY_POINTS: Record<string, [number, number]> = {
+  'Banjul Central': [-16.57401, 13.45416],
+  'Banjul North': [-16.58365, 13.45977],
+  'Banjul South': [-16.57576, 13.44605],
+  'Basse': [-14.21092, 13.31069],
+  'Jimara': [-14.29459, 13.27589],
+  'Kantora': [-13.89103, 13.39925],
+  'Sandu': [-14.40567, 13.38829],
+  'Tumana': [-14.17724, 13.33271],
+  'Wulli East': [-14.05092, 13.47142],
+  'Wulli West': [-14.21646, 13.38498],
+  'Brikama North': [-16.67786, 13.28094],
+  'Brikama South': [-16.64831, 13.21256],
+  'Busumbala': [-16.66754, 13.34342],
+  'Foni Bintang': [-16.21420, 13.24970],
+  'Foni Bondali': [-15.96020, 13.22975],
+  'Foni Brefet': [-16.38520, 13.18669],
+  'Foni Jarrol': [-15.81602, 13.23399],
+  'Foni Kansala': [-16.10972, 13.20222],
+  'Kombo East': [-16.57806, 13.28056],
+  'Kombo South': [-16.75613, 13.17926],
+  'Old Yundum': [-16.70461, 13.36118],
+  'Sanneh Mentereng': [-16.74727, 13.38636],
+  'Janjanbureh': [-14.76120, 13.53910],
+  'Lower Fulladu West': [-14.97216, 13.54691],
+  'Lower Saloum': [-15.33361, 13.71006],
+  'Niamina Dankunku': [-15.29858, 13.63951],
+  'Niamina East': [-15.06022, 13.66215],
+  'Niamina West': [-15.29139, 13.54833],
+  'Niani': [-14.87881, 13.69240],
+  'Nianija': [-15.10000, 13.75000],
+  'Sami': [-14.76060, 13.55161],
+  'Upper Fulladu West': [-14.78333, 13.43333],
+  'Upper Saloum': [-15.14752, 13.78221],
+  'Bakau': [-16.67691, 13.47531],
+  'Bundungka Kunda': [-16.68323, 13.42337],
+  'Jeshwang': [-16.68050, 13.45292],
+  'Latrikunda Sabiji': [-16.66080, 13.39812],
+  'Serekunda': [-16.67874, 13.43301],
+  'Serekunda West': [-16.67811, 13.44706],
+  'Tallinding Kunjang': [-16.67083, 13.42652],
+  'Central Baddibu': [-15.91312, 13.55474],
+  'Illiassa': [-15.60204, 13.57486],
+  'Jokadou': [-16.22236, 13.53444],
+  'Lower Baddibu': [-16.08909, 13.49364],
+  'Lower Nuimi': [-16.47480, 13.48280],
+  'Sabach Sanjal': [-15.41329, 13.53355],
+  'Upper Nuimi': [-16.38570, 13.33880],
+  'Jarra Central': [-15.45118, 13.43771],
+  'Jarra East': [-15.24356, 13.52016],
+  'Jarra West': [-15.56144, 13.48147],
+  'Kiang Central': [-15.70000, 13.41667],
+  'Kiang East': [-15.60816, 13.40923],
+  'Kiang West': [-16.00899, 13.33170],
 };
-
-/**
- * The two places where the boundary file is coarser than the
- * constituencies.
- *
- * Forty-four of the fifty-three constituencies are one district and
- * carry its name. The nine that are not were made by splitting three
- * old districts in the two towns, and nothing published records which
- * part went where - so each cluster is drawn as one shape covering the
- * constituencies inside it, and says so. The alternative was to leave
- * them white, which is what the first attempt at this map did: a third
- * of the electorate, and the ground the mission works on.
- */
-export const SHARED_UNITS: {
-  label: string;
-  constituencies: string[];
-  boundaries: string[];
-}[] = [
-  {
-    label: 'Greater Serrekunda',
-    constituencies: [
-      'Serekunda',
-      'Bundungka Kunda',
-      'Latrikunda Sabiji',
-      'Tallinding Kunjang',
-    ],
-    boundaries: ['Serrekunda Central', 'Serrekunda East'],
-  },
-  {
-    label: 'Brikama and Kombo North',
-    constituencies: [
-      'Sanneh Mentereng',
-      'Old Yundum',
-      'Busumbala',
-      'Brikama North',
-      'Brikama South',
-    ],
-    boundaries: ['Kombo North', 'Kombo Central'],
-  },
-];
-
-/** One shape on the constituency map, and what it covers. */
-export interface MapUnit {
-  /** What rates are grouped by: the constituency, or the shared unit. */
-  key: string;
-  /** What the map prints. */
-  label: string;
-  /** The constituencies inside this shape: one, or several. */
-  constituencies: string[];
-  shape: BoundaryShape;
-}
-
-function district(name: string): BoundaryShape {
-  const want = key(CONSTITUENCY_BOUNDARY[name] ?? name);
-  const shape = DISTRICT_BOUNDARIES.find((b) => key(b.name) === want);
-  if (!shape) throw new Error(`No boundary for ${name}`);
-  return shape;
-}
-
-/**
- * Every shape the constituency map draws, in the gazetteer's order.
- *
- * Forty-six units for fifty-three constituencies, and every
- * constituency is inside exactly one of them: the map has no white
- * ground anywhere in the country.
- */
-export const CONSTITUENCY_UNITS: MapUnit[] = (() => {
-  const shared = new Map<string, (typeof SHARED_UNITS)[number]>();
-  for (const unit of SHARED_UNITS) {
-    for (const c of unit.constituencies) shared.set(key(c), unit);
-  }
-  const out: MapUnit[] = [];
-  const done = new Set<string>();
-  for (const name of ALL_CONSTITUENCIES) {
-    const group = shared.get(key(name));
-    if (!group) {
-      out.push({
-        key: name,
-        label: name,
-        constituencies: [name],
-        shape: district(name),
-      });
-      continue;
-    }
-    if (done.has(group.label)) continue;
-    done.add(group.label);
-    out.push({
-      key: group.label,
-      label: group.label,
-      constituencies: group.constituencies,
-      shape: {
-        name: group.label,
-        rings: group.boundaries.flatMap((b) => district(b).rings),
-      },
-    });
-  }
-  return out;
-})();
-
-const unitLookup = new Map<string, string>();
-for (const unit of CONSTITUENCY_UNITS) {
-  for (const c of unit.constituencies) unitLookup.set(key(c), unit.key);
-}
-
-/** The shape a constituency is drawn in, or null for a name off the gazetteer. */
-export function unitOfConstituency(name: string): string | null {
-  return unitLookup.get(key(name)) ?? null;
-}
 
 /**
  * The corner of the country a national map cannot show.
  *
- * Banjul and Kanifing together are a hundredth of the land and a
- * sixth of the electorate, so on a map of the whole country they are a
- * few pixels across - and they are where a mission does much of its
- * observing. They are drawn again in an inset beside the country, at
- * whatever scale the panel allows. The Brikama townships are not in
- * it: they are large enough to hold a circle where they are, and
- * taking them in made the inset taller than the country.
+ * Banjul and Kanifing together are a hundredth of the land and a sixth
+ * of the electorate, and their constituencies sit within a kilometre
+ * of one another - Jeshwang and Serekunda West are 700 metres apart.
+ * At national scale their circles land on top of each other, so they
+ * are drawn again in an inset beside the country. The Brikama
+ * townships are not in it: they are far enough apart to separate where
+ * they are, and taking them in made the panel taller than the country.
  */
 const INSET_LGAS: LgaCode[] = ['BJL', 'KMC'];
 
-export const INSET_UNITS: MapUnit[] = CONSTITUENCY_UNITS.filter((u) => {
-  const codes = u.constituencies.map((c) => lgaLookup.get(key(c)));
-  return codes.every((code) => code !== undefined && INSET_LGAS.includes(code));
-});
-
 /** The box the inset covers, in degrees. */
 export const INSET_BOX: [number, number, number, number] = boxOf(
-  INSET_UNITS.map((u) => u.shape),
+  INSET_LGAS.map((code) => {
+    const a = LGAS.find((x) => x.code === code)!;
+    const shape = LGA_BOUNDARIES.find((b) => key(b.name) === key(a.boundaryName));
+    if (!shape) throw new Error(`No boundary for LGA ${a.name}`);
+    return shape;
+  }),
   0.08,
 );
 
-/** Whether a unit is drawn in the inset rather than on the country. */
-export function inInset(unitKey: string): boolean {
-  return INSET_UNITS.some((u) => u.key === unitKey);
+/** Where a constituency is drawn, or null for a name off the gazetteer. */
+export function pointOf(name: string): [number, number] | null {
+  const hit = Object.entries(CONSTITUENCY_POINTS).find(([n]) => key(n) === key(name));
+  return hit ? hit[1] : null;
+}
+
+/** Whether a constituency is drawn in the inset rather than on the country. */
+export function inInset(name: string): boolean {
+  const code = lgaLookup.get(key(name));
+  return code !== undefined && INSET_LGAS.includes(code);
 }

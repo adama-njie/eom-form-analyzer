@@ -8,14 +8,7 @@
  */
 
 import type { PlaceRate } from './analyse';
-import {
-  areaShapes,
-  CONSTITUENCY_UNITS,
-  inInset,
-  INSET_BOX,
-  type Division,
-  type MapUnit,
-} from './gambia';
+import { areaShapes, inInset, INSET_BOX, type Division } from './gambia';
 import {
   fitProjector,
   labelPoint,
@@ -178,15 +171,6 @@ export function mapPng(
   width = 700,
   /** Which division the file counts: eight LGAs, or seven regions. */
   division: Division = 'lga',
-  /**
-   * The shapes to draw, where they are not the areas.
-   *
-   * The constituency map passes its forty-six units, and only the ones
-   * that were observed are labelled: forty-six names will not fit a
-   * country thirty miles across, and the ones a reader is looking for
-   * are the shaded ones.
-   */
-  units?: { key: string; label: string; shape: BoundaryShape }[],
 ): MapImage {
   const projector = makeProjector(width, 8);
   /*
@@ -211,8 +195,7 @@ export function mapPng(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, height);
 
-  const shapes = units ?? areaShapes(division);
-  const onlyObserved = units !== undefined;
+  const shapes = areaShapes(division);
   const byPlace = new Map(rates.map((r) => [r.place, r]));
   const vals = rates.map((r) => r.pct).filter((v): v is number => v !== null);
   const max = vals.length ? Math.max(...vals, 0.0001) : 1;
@@ -275,7 +258,6 @@ export function mapPng(
     const r = byPlace.get(key);
     const has = r && r.pct !== null;
     const [cx, cy] = labelPoint(shape, projector);
-    if (onlyObserved && !has) continue;
     // Central River is drawn twice the size of the Janjanbureh on a
     // campaign map, so in region mode the shape says which it is.
     const name = mapLabel;
@@ -572,12 +554,13 @@ export function pieMapPng(
 /* Bubbles on the map                                                  */
 /* ------------------------------------------------------------------ */
 
-/** One constituency's reports, for the bubble map. */
+/** One constituency's reports, and where to draw them. */
 export interface MapPoint {
-  /** The map unit: a constituency, or the shape a few of them share. */
   key: string;
   label: string;
   n: number;
+  lon: number;
+  lat: number;
 }
 
 /**
@@ -605,6 +588,15 @@ export function bubbleMapPng(
   width = 1400,
   colourHex = '#12239E',
   division: Division = 'lga',
+  /**
+   * The tallest the whole picture may be, as a fraction of its width.
+   *
+   * A wide image is scaled to the page by its width, so height is the
+   * scarce dimension and the page knows how much is left: a heading
+   * with a line under it leaves less than one without, and the inset
+   * is what gives way.
+   */
+  maxRatio = 0.47,
 ): MapImage {
   const projector = makeProjector(width, 8);
   const size = mapLabelSize(width);
@@ -622,7 +614,10 @@ export function bubbleMapPng(
   const aspect =
     ((bmaxLon - bminLon) * Math.cos((((bminLat + bmaxLat) / 2) * Math.PI) / 180)) /
     (bmaxLat - bminLat);
-  const insetW = Math.min(width * 0.3, (width * 0.47 - country - gap - insetTitle) * aspect);
+  const insetW = Math.min(
+    width * 0.3,
+    Math.max(0, width * maxRatio - country - gap - insetTitle) * aspect,
+  );
   const insetH = insetW / aspect;
   const height = Math.round(country + gap + insetTitle + insetH);
   const dpr = 2;
@@ -657,6 +652,45 @@ export function bubbleMapPng(
    * named in the inset, where there is room.
    */
   type Spot = { cx: number; cy: number; r: number };
+
+  /*
+   * Circles pushed off one another where they would overlap.
+   *
+   * Latrikunda Sabiji, Serekunda, Tallinding Kunjang and Bundungka
+   * Kunda are inside two kilometres of each other, so even in the
+   * inset their circles sit on top of one another and the figures
+   * cannot be read. Each pair that overlaps is pushed apart along the
+   * line between them until it does not, which moves a circle a
+   * little way off its own point - a map of circles is a map of
+   * roughly where, and two unreadable circles are worth less than two
+   * readable ones a kilometre out.
+   */
+  const spread = (spots: Spot[]): Spot[] => {
+    const out = spots.map((sp) => ({ ...sp }));
+    const gap = size * 0.12;
+    for (let step = 0; step < 80; step += 1) {
+      let moved = false;
+      for (let i = 0; i < out.length; i += 1) {
+        for (let j = i + 1; j < out.length; j += 1) {
+          const a = out[i]!;
+          const b = out[j]!;
+          const dx = b.cx - a.cx;
+          const dy = b.cy - a.cy;
+          const d = Math.hypot(dx, dy) || 0.01;
+          const want = a.r + b.r + gap;
+          if (d >= want) continue;
+          const push = (want - d) / 2;
+          a.cx -= (dx / d) * push;
+          a.cy -= (dy / d) * push;
+          b.cx += (dx / d) * push;
+          b.cy += (dy / d) * push;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return out;
+  };
 
   const land = (p: Projector, spots: Spot[]): void => {
     const shapes = areaShapes(division);
@@ -699,18 +733,21 @@ export function bubbleMapPng(
     }
   };
 
-  const byKey = new Map(CONSTITUENCY_UNITS.map((u) => [u.key, u]));
   const spotsOf = (p: Projector, which: MapPoint[]): Spot[] =>
-    which.flatMap((point) => {
-      const unit = byKey.get(point.key);
-      if (!unit) return [];
-      const [cx, cy] = p.project(...shapeCentre(unit.shape));
-      return [{ cx, cy, r: radiusOf(point.n) }];
-    });
+    spread(
+      which.map((point) => {
+        const [cx, cy] = p.project(point.lon, point.lat);
+        return { cx, cy, r: radiusOf(point.n) };
+      }),
+    );
 
-  const onCountry = points.filter((pt) => !inInset(pt.key));
-  const urban = points.filter((pt) => inInset(pt.key));
-  land(projector, spotsOf(projector, onCountry));
+  // Biggest first, so a small circle lands on top of a large one
+  // rather than inside it, and so the spreading moves the small ones.
+  const bySize = (a: MapPoint, b: MapPoint): number => b.n - a.n;
+  const onCountry = points.filter((pt) => !inInset(pt.key)).sort(bySize);
+  const urban = points.filter((pt) => inInset(pt.key)).sort(bySize);
+  const countrySpots = spotsOf(projector, onCountry);
+  land(projector, countrySpots);
 
   /*
    * One circle, with its figure inside it and no name.
@@ -721,9 +758,8 @@ export function bubbleMapPng(
    * says where and how much; which constituency it is, is on the list
    * under the map and in the exported table.
    */
-  const bubble = (p: Projector, point: MapPoint, unit: MapUnit): void => {
-    const [cx, cy] = p.project(...shapeCentre(unit.shape));
-    const r = radiusOf(point.n);
+  const bubble = (point: MapPoint, at: Spot): void => {
+    const { cx, cy, r } = at;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = fill;
@@ -740,13 +776,7 @@ export function bubbleMapPng(
 
   };
 
-  // Biggest first, so a small circle lands on top of a large one
-  // rather than inside it.
-  const bySize = (a: MapPoint, b: MapPoint): number => b.n - a.n;
-  for (const point of [...onCountry].sort(bySize)) {
-    const unit = byKey.get(point.key);
-    if (unit) bubble(projector, point, unit);
-  }
+  onCountry.forEach((point, i) => bubble(point, countrySpots[i]!));
 
   /*
    * The inset, and the box on the country saying where it is.
@@ -787,46 +817,19 @@ export function bubbleMapPng(
       return [x0 + px, y0 + py];
     },
   };
-  land(inset, spotsOf(inset, urban));
-  for (const point of [...urban].sort(bySize)) {
-    const unit = byKey.get(point.key);
-    if (unit) bubble(inset, point, unit);
-  }
+  const urbanSpots = spotsOf(inset, urban);
+  land(inset, urbanSpots);
+  urban.forEach((point, i) => bubble(point, urbanSpots[i]!));
   ctx.restore();
   ctx.strokeStyle = 'rgba(93, 107, 118, 0.85)';
   ctx.lineWidth = Math.max(1, size / 14);
   ctx.strokeRect(x0, y0, insetW, insetH);
 
   /*
-   * A key of two circles, the fewest reports and the most.
-   *
-   * Area carries the count, and nobody reads an area off a picture
-   * without being shown what the sizes mean.
+   * No key. A circle with 2 written in it says two reports, which is
+   * the whole of what this map means, and a pair of specimen circles
+   * under it was explaining a thing the picture had already said.
    */
-  const keyY = y0 + insetH - size * 1.1;
-  const fewest = Math.min(...points.map((p) => p.n), biggest);
-  const steps = fewest === biggest ? [biggest] : [fewest, biggest];
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.font = `${size * 0.9}px Arial, "Segoe UI", system-ui, sans-serif`;
-  // Wide enough for two circles, their figures and the word after
-  // them: "reports" was running off the right edge.
-  let kx = width - size * 13;
-  for (const n of steps) {
-    const r = radiusOf(n);
-    ctx.beginPath();
-    ctx.arc(kx + r, keyY, r, 0, Math.PI * 2);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = Math.max(1, size / 12);
-    ctx.stroke();
-    ctx.fillStyle = '#252423';
-    ctx.fillText(String(n), kx + r * 2 + size * 0.35, keyY);
-    kx += r * 2 + size * 1.8;
-  }
-  ctx.fillStyle = '#5D6B76';
-  ctx.fillText('reports', kx, keyY);
 
   const url = canvas.toDataURL('image/png');
   const binary = atob(url.slice(url.indexOf(',') + 1));

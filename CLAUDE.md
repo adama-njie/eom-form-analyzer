@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 326 tests
+npm test           # vitest, 325 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 283 tests and skips 43. Everything
+the file is absent, so a fresh clone runs 282 tests and skips 43. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -70,7 +70,7 @@ src/
     period.ts          the campaign period, and the dashboard's view of it
     layout.ts          slide geometry; `place()` throws on anything that would not fit
     theme.ts           every colour and type size in the product
-  data/boundaries.ts   real boundaries: LGAs (ADM1) and districts (ADM2)
+  data/boundaries.ts   real LGA boundaries (geoBoundaries gbOpen, ADM1)
 ```
 
 Nothing is specific to one country except `gambia.ts`. Point the tool at a form
@@ -102,51 +102,61 @@ geography.
   and resolves to neither. What does not resolve is shown as written -
   "Westfield", "URR" - on screen and under the deck's table, because
   "constituency not named" reads as missing data when the field was filled in.
-- **The constituency map is bubbles, not shading, and carries no
-  names.** `bubbleMapPng` on the deck and `BubbleMap` on screen: a
-  circle on each constituency heard from, sized by its reports, over
-  the areas. The choropleth version went in and came straight out -
-  46 shapes on a country thirty miles across is mostly hatching, the
-  observed ones are ribbons along the river too thin to hold a name,
-  so every name ended in a band underneath on leader lines that
-  crossed the whole map and still collided. **No names at all**: 53 of
-  them will never fit, and the ones a reader wants are on hover, in
-  the list under the map and in the exported table. Area carries the
-  count, so the key is two circles, the fewest and the most.
-  **The areas are named under the circles**, which is what tells a
-  reader where they are looking now that the constituencies are not
-  named. In the muted grey, drawn before the circles because they are
-  the ground and it is the figures, and stepped up or down until it is
-  clear of them and of the name placed before it - an area's centroid
-  is often where one of its own circles lands, and "Kerewan" with a
-  blue disc through the middle of it is worse than no name. A name too
-  wide for its area is dropped; Banjul and Kanifing are named in the
-  inset, where there is room.
-  **Greater Banjul is drawn again beside the country** - `INSET_UNITS`
-  and `INSET_BOX`, Banjul and Kanifing only, a hundredth of the land
-  and a sixth of the electorate - with a locator box on the country
-  and two leader lines to the panel, because otherwise a reader has a
-  second map of somewhere and no way of telling where. The Brikama
-  townships are not in the inset: they are large enough to hold a
-  circle where they are, and taking them in made the panel taller than
-  the country. The whole picture is capped at 0.47 of its width, which
-  is the tallest image the slide's content area takes under a heading.
-  **Which shapes exist is settled, and was the hard part.** 44 of the
-  53 constituencies are exactly one district and carry its name once
-  `key` folds the spellings the two sources differ on, with
-  `CONSTITUENCY_BOUNDARY` for the one that differs by a whole word.
-  The other nine were made by splitting three old districts in the two
-  towns, and nothing published records which part went where, so
-  `SHARED_UNITS` draws each cluster as one shape - Greater Serrekunda
-  is four, Brikama and Kombo North is five. `CONSTITUENCY_UNITS` is 46
-  shapes covering all 53 with no white ground anywhere in the country.
-  **Coverage, and only coverage.** A rate at this level often rests on
-  one report, and a constituency shaded "100%" off a single observer
-  is the thing this tool exists not to print; where the day was rated
-  badly is still mapped on the areas, and the Map tab still shades a
-  question by area and not below it. If the IEC ever publishes real
-  constituency boundaries, `CONSTITUENCY_UNITS` is the only thing that
-  changes.
+- **The constituency map is circles on the IEC's own reference
+  points.** `CONSTITUENCY_POINTS` in `gambia.ts` holds a point for
+  each of the 53, from "The Gambia - 2026 IEC Constituency Reference
+  Points": the IEC names a polling site in each constituency, and the
+  point is that site where a second source places it and the named
+  locality where it does not. Points, not boundaries, and that is the
+  whole reason this works - the published boundaries are the 48
+  districts, and the nine constituencies in Serrekunda and the Kombos
+  were made by splitting three of them, so a shaded map could only
+  ever draw those nine as two blobs. Three earlier attempts at a
+  choropleth went in and came out for that reason; the districts are
+  gone from `boundaries.ts` with them, and `build_boundaries.py` no
+  longer writes them.
+  **No names and no key.** `bubbleMapPng` on the deck and `BubbleMap`
+  on screen: a circle per constituency heard from, the count written
+  inside it, sized by that count. Fifty-three names will never fit a
+  country thirty miles across, and a pair of specimen circles under
+  the map explained a thing the picture had already said - a circle
+  with 2 in it is two reports. **The areas are named instead**, in the
+  muted grey, drawn before the circles and stepped up or down until
+  clear of every circle and of the name placed before it.
+  **Circles are pushed off one another where they overlap.**
+  Latrikunda Sabiji, Serekunda, Tallinding Kunjang and Bundungka Kunda
+  are inside two kilometres of each other and Jeshwang and Serekunda
+  West are 700 metres apart, so even in the inset they land on top of
+  one another. A circle moved a kilometre off its own point is worth
+  more than two that cannot be read.
+  **Greater Banjul is drawn again beside the country** - `INSET_BOX`,
+  Banjul and Kanifing, a hundredth of the land and a sixth of the
+  electorate - with a locator box and two leader lines, because
+  otherwise a reader has a second map of somewhere and no way of
+  telling where. The whole picture is capped at a ratio the caller
+  passes, because a wide image is scaled to the page by its width and
+  the page knows what the heading left.
+  **Counts, never rates.** The coverage map counts reports;
+  `addAnswerConstituencyMapSlide` follows each shaded area map with
+  the same answer counted by constituency. A constituency often holds
+  one report, and shading it "100%" off a single observer is the
+  figure this tool exists not to print, while a circle with 1 in it is
+  exactly true. The Map tab still shades a question by area and not
+  below it.
+  **The coordinates are not the IEC's.** The constituency names and
+  the polling-stream numbers behind them are; the points are compiled
+  from third-party gazetteers. Nothing should describe them as
+  official IEC geography. Checked against the LGA boundaries, 52 of
+  the 53 fall inside their own area and Upper Fulladu West's sits in
+  the river channel, which on a map still reads as the right place.
+- **A legend takes the rows it needs.** `legendRows` packs the
+  entries and `LEGEND_ROW` is the height of one. "B.4 Which
+  candidate/party/coalition organised this event" is answered by five
+  alliances, one of them "Team Gambia Alliance", and laid along a
+  single row they came to 13.9 inches on a 13.3-inch slide - so
+  `place` threw and the campaign deck refused to build at all rather
+  than one page coming out wrong. The band grows and the chart gives
+  up the room.
 - **A file reports against seven regions or eight LGAs, and the file
   says which.** The campaign form asks for the Local Government Area and
   offers all eight. The polling-day forms ask for the region and offer
