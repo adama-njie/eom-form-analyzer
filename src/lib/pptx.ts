@@ -32,6 +32,8 @@ import {
   teamQuestion,
   teamReports,
   textValues,
+  writtenAnswers,
+  type WrittenAnswer,
   turnoutByHour,
   type Count,
   type Dataset,
@@ -43,7 +45,7 @@ import {
   type Shares,
   type TeamPanel,
 } from './analyse';
-import { CAMPAIGN_START_LABEL } from './period';
+import { CAMPAIGN_START_LABEL, updatedStamp } from './period';
 import { wordCloudPng } from './chartImage';
 import { wordFrequencies, type WordCount } from './text';
 import { CONTENT, PAD, SLIDE, columns, fitText, linesNeeded, place, wrapText } from './layout';
@@ -72,6 +74,8 @@ import {
   isAreaQuestion,
   isConstituencyQuestion,
   mapKindFor,
+  answerPages,
+  listsAnswers,
   needsCountsPage,
   POOR_ROWS,
   needsOwnSlide,
@@ -343,7 +347,7 @@ function addTitleSlide(pptx: PptxGenJS, sel: ExportSelection): void {
     fontSize: TYPE.coverStamp, color: INK,
     fontFace: FONT, align: 'center', valign: 'middle',
   });
-  s.addText(new Date().toLocaleDateString('en-GB'), {
+  s.addText(updatedStamp(), {
     ...place({ x: 0.9, y: SLIDE.h - 0.9, w: SLIDE.w - 1.8, h: 0.35 }, 'updated date'),
     fontSize: TYPE.coverStamp, color: INK,
     fontFace: FONT, align: 'center', valign: 'middle',
@@ -1006,6 +1010,8 @@ interface Planned {
   areas: string[];
   /** Set for a prose question: the words to draw instead of a chart. */
   words?: WordCount[];
+  /** Set for a text question the tool does not chart: the answers as written. */
+  written?: WrittenAnswer[];
   /** Set for the team question: one chart per team type. */
   teams?: TeamPanel[];
   /** The answers as shares - nationally, by station type, by area. */
@@ -1047,6 +1053,19 @@ function plan(dataset: Dataset, q: Question, filter: boolean[] | undefined): Pla
   }
   // The constituency question is a list of places: it is charted, in
   // geographic order, not turned into a cloud of place names.
+  /*
+   * Prose gets the cloud; anything else written in is listed as it was
+   * written. "A.5 Specific location of the event" is prose and "A.4
+   * Village / Community" is a place name, and until now the second kind
+   * was dropped from the export list altogether - the form asked the
+   * question, an observer answered it, and the deck did not mention it.
+   * See `listsAnswers`.
+   */
+  if (listsAnswers(dataset, q, filter)) {
+    const written = writtenAnswers(dataset, q, filter);
+    if (written.length === 0) return null;
+    return { q, b, counts: [], parties: [], areas: [], written, shares: null, full: true };
+  }
   if (q.kind === 'text' && !isConstituencyQuestion(dataset, q)) {
     // Clouds are drawn on a canvas, so a Node build has none to draw on.
     if (typeof document === 'undefined') return null;
@@ -1082,6 +1101,10 @@ function addQuestionSlides(
   const planned = questions
     .map((q) => plan(dataset, q, filter))
     .filter((x): x is Planned => x !== null);
+  // The reports this deck covers, which under a period filter is not
+  // every row in the file. A base printed under a table has to be the
+  // base the table was drawn from.
+  const reports = filter ? filter.filter(Boolean).length : dataset.table.rows.length;
 
   // A section of questions asked the same way opens with all of them on
   // one chart. See `sectionOverviews`.
@@ -1103,6 +1126,13 @@ function addQuestionSlides(
     }
     if (first.teams) {
       addTeamSlides(pptx, first.q, first.teams);
+      i += 1;
+      continue;
+    }
+    // A question listed rather than charted has no map and no shares:
+    // "Fajara" is not an answer a second page can say anything more about.
+    if (first.written) {
+      addWrittenAnswersSlide(pptx, first.q, first.written, reports);
       i += 1;
       continue;
     }
@@ -1299,6 +1329,69 @@ function addStationTableSlide(
       },
     );
   }
+}
+
+/**
+ * The answers to a question the deck does not chart, as written.
+ *
+ * Thirteen village names written by thirteen observers are thirteen
+ * bars of one, and a chart of them says only that thirteen different
+ * things were written down. Listed, they are what the form actually
+ * collected - and they were not in the deck at all before this, because
+ * a question the tool could not chart was dropped from the export list
+ * without saying so.
+ *
+ * Commonest first, so an answer two observers gave is at the top of the
+ * first page, and the count column only where some answer was given
+ * twice: a column of ones is a column of nothing. Ten rows to a page,
+ * as the station tables are, and nothing merged by similarity - two
+ * spellings of a place stay two rows, because collapsing them would be
+ * the tool deciding which one the observer meant.
+ */
+function addWrittenAnswersSlide(
+  pptx: PptxGenJS,
+  q: Question,
+  written: WrittenAnswer[],
+  reports: number,
+): void {
+  if (written.length === 0) return;
+  const repeated = written.some((w) => w.n > 1);
+  const answered = written.reduce((t, w) => t + w.n, 0);
+  const sub = `Answers as written, from ${answered} of ${reports} reports.`;
+  const widths = repeated ? [CONTENT.w - 1.8, 1.8] : [CONTENT.w];
+
+  answerPages(written).forEach((page, i) => {
+    const s = pptx.addSlide({ masterName: 'BASE' });
+    const top = heading(s, `${q.code} ${q.label}`.trim(), sub);
+    const head = [
+      { text: answerHead(q), options: { bold: true, color: INK, fill: { color: PANEL } } },
+      ...(repeated
+        ? [{ text: 'Reports', options: { bold: true, color: INK, fill: { color: PANEL } } }]
+        : []),
+    ];
+    s.addTable(
+      [
+        head,
+        ...page.map((w) => [
+          { text: w.answer, options: { color: INK } },
+          ...(repeated ? [{ text: String(w.n), options: { color: INK } }] : []),
+        ]),
+      ],
+      {
+        ...place(
+          { x: PAD.x, y: top, w: CONTENT.w, h: PAD.bottom - top },
+          `answers table ${q.code} ${i}`,
+        ),
+        colW: widths,
+        rowH: 0.42,
+        fontSize: TYPE.table,
+        fontFace: FONT,
+        border: { type: 'solid', color: RULE, pt: 1 },
+        valign: 'middle',
+        autoPage: false,
+      },
+    );
+  });
 }
 
 /**

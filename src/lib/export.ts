@@ -44,7 +44,11 @@ export function exportAllTables(dataset: Dataset, filter?: boolean[], name?: str
   ];
 
   for (const q of dataset.questions) {
-    if (q.kind === 'meta' || q.kind === 'text') continue;
+    // Text too: "A.4 Village / Community" and every "If other, please
+    // specify" are answers an observer wrote down, and a table of what
+    // was written is the one place they can be checked a line at a time.
+    // Only the administrative columns are left out.
+    if (q.kind === 'meta') continue;
     const b = analyse(dataset, q, filter);
     for (const c of b.total) {
       rows.push([q.code, q.label, q.kind, 'All areas', c.label, c.n, c.pct.toFixed(1)]);

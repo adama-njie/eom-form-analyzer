@@ -1,15 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { analyse, buildDataset, sharesAcross } from './analyse';
+import { analyse, buildDataset, sharesAcross, writtenAnswers } from './analyse';
 import { inferSchema, toTable } from './schema';
 import {
   PRESETS,
+  answerPages,
   areaBreakdown,
   countQuestionPages,
   defaultSelection,
   estimateSlides,
   exportableQuestions,
+  listsAnswers,
   needsCountsPage,
   needsOwnSlide,
   questionKey,
@@ -150,14 +152,21 @@ describe.skipIf(!HAS_FIXTURE)('how questions are packed onto slides', () => {
      * Fewer pages than questions, and not because every question was
      * dropped: two short questions share a page, and a question drawn as
      * shares has no page of counts at all.
+     *
+     * The questions listed rather than charted are counted apart,
+     * because their answers take as many pages as they need - a village
+     * name per report is more rows than one slide holds.
      */
-    const counted = all.filter((q) => {
+    const listed = all.filter((q) => listsAnswers(ds, q));
+    const written = listed.reduce((n, q) => n + answerPages(writtenAnswers(ds, q)).length, 0);
+    const charted = all.filter((q) => {
+      if (listsAnswers(ds, q)) return false;
       const b = analyse(ds, q);
       return needsCountsPage(sharesAcross(ds, q, undefined, b) !== null, slideBreakdown(q, b).parties);
     }).length;
     expect(pages).toBeLessThan(all.length);
-    expect(pages).toBeLessThanOrEqual(counted);
-    expect(pages).toBeGreaterThanOrEqual(Math.ceil(counted / 2));
+    expect(pages).toBeLessThanOrEqual(charted + written);
+    expect(pages).toBeGreaterThanOrEqual(Math.ceil(charted / 2) + written);
   });
 
   it('never compares across areas when there is only one area', () => {

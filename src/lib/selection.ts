@@ -10,15 +10,17 @@
  * what you choose means the same thing whichever button you pressed.
  */
 
-import type { Breakdown, Dataset } from './analyse';
+import type { Breakdown, Dataset, WrittenAnswer } from './analyse';
 import {
+  isTeamQuestion,
+  isWordCloud,
+  writtenAnswers,
   analyse,
   byCampaignDay,
   displayCounts,
   isRatingQuestion,
   poorLabels,
   answeredReports,
-  isTeamQuestion,
   mapsConstituencies,
   namesStations,
   namesStationsOnly,
@@ -27,12 +29,11 @@ import {
   ratingQuestions,
   findings,
   isInverted,
-  isWordCloud,
   sectionOverviews,
   sharesAcross,
 } from './analyse';
 import { NON_ANSWERS } from './schema';
-import { columnWidth, fitsAt } from './layout';
+import { CONTENT, columnWidth, fitsAt, linesNeeded } from './layout';
 import { periodSlug, type Period } from './period';
 import type { Question } from './schema';
 import { TYPE } from './theme';
@@ -80,28 +81,25 @@ export function questionKey(q: Question): string {
 }
 
 /**
- * Questions that can appear in an export, in the order the form asks them.
+ * Every question the form asks, in the order it asks them.
  *
- * Text questions are in when their answers are prose, which gets a word
- * cloud, and when they name a constituency, which gets a chart in
- * geographic order. A text column holding a station code or a date is an
- * identifier and has nothing to show.
+ * Every one, and the analyst decides which of them is worth a page.
+ * This used to keep a text question only where its answers were prose,
+ * which gets a word cloud, or where it named a constituency, which gets
+ * a chart in geographic order - so "A.4 Village / Community", "A.5
+ * Specific location of the event", "B.3 Polling station name" and every
+ * "If other, please specify" were missing from the list altogether, and
+ * nothing on screen said they had been left out. A question the tool
+ * cannot chart is still a question the form asked and still an answer
+ * an observer wrote down: it gets a page listing the answers as written.
+ *
+ * What is left out is what the form did not ask. The administrative
+ * columns - the submission date, the username, the row id - are `meta`,
+ * and `classify` has already dropped the blank columns and the unnamed
+ * legend columns the export carries between the questions.
  */
 export function exportableQuestions(dataset: Dataset): Question[] {
-  return dataset.questions.filter((q) => {
-    if (q.kind === 'meta' || q.columns.length === 0) return false;
-    /*
-     * The team numbers, whatever they classify as.
-     *
-     * Eight reports from eight different teams is a column of eight
-     * distinct values, which is free text by every test this tool has
-     * - and the page it draws is the deployment. The closing form had
-     * no A.1 slide at all for exactly that reason.
-     */
-    if (isTeamQuestion(dataset, q)) return true;
-    if (q.kind === 'text') return isConstituencyQuestion(dataset, q) || isWordCloud(dataset, q);
-    return true;
-  });
+  return dataset.questions.filter((q) => q.kind !== 'meta' && q.columns.length > 0);
 }
 
 /**
@@ -119,6 +117,26 @@ export function isConstituencyQuestion(dataset: Dataset, q: Question): boolean {
   return (
     dataset.constituencyColumn !== null && q.columns.includes(dataset.constituencyColumn)
   );
+}
+
+/**
+ * Whether this question's answers are listed as written rather than charted.
+ *
+ * A text question that is neither prose, which gets a word cloud, nor
+ * the constituency, which gets a chart in geographic order: "A.4
+ * Village / Community", "B.3 Polling station name", "If other, please
+ * specify". Thirteen answers written by thirteen observers make
+ * thirteen bars of one, which says only that thirteen different things
+ * were written down, so the page is the answers themselves. The team
+ * numbers are text too and have the deployment page instead.
+ *
+ * Read by the deck, which draws the table, and by the dialogue, which
+ * counts its pages before the analyst presses the button.
+ */
+export function listsAnswers(dataset: Dataset, q: Question, filter?: boolean[]): boolean {
+  if (q.kind !== 'text') return false;
+  if (isTeamQuestion(dataset, q) || isConstituencyQuestion(dataset, q)) return false;
+  return !isWordCloud(dataset, q, filter);
 }
 
 /**
@@ -208,6 +226,43 @@ export function needsOwnSlide(q: Question, b: Breakdown): boolean {
 /** Rows to a page of the table of badly rated stations. See `addPoorTableSlide`. */
 export const POOR_ROWS = 10;
 
+/**
+ * The answers as written, packed into the pages their table takes.
+ *
+ * Not ten rows to a page like the station tables: an answer here is
+ * whatever an observer typed, and "The speeches were held in Mandinka
+ * and Wolof. Bensouda spoke in Wolof. All the speeches were translated
+ * in Sarahule." is three lines of a 20pt table on its own. Ten of those
+ * is half a slide again, and PowerPoint grows the rows to fit and draws
+ * the last of them off the foot of the page.
+ *
+ * So the room is counted in lines, and a page holds ten rows of one
+ * line - what the station tables hold - or as few as three of the
+ * longest. Read by the deck, which draws the table, and by the
+ * dialogue, which counts the pages before the analyst presses the
+ * button.
+ */
+const ANSWER_ROW_H = 0.42;
+const ANSWER_ROWS_H = POOR_ROWS * ANSWER_ROW_H;
+
+export function answerPages(written: WrittenAnswer[]): WrittenAnswer[][] {
+  const pages: WrittenAnswer[][] = [];
+  let page: WrittenAnswer[] = [];
+  let used = 0;
+  for (const w of written) {
+    const h = ANSWER_ROW_H * linesNeeded(w.answer, CONTENT.w - 2.0, TYPE.table);
+    if (page.length > 0 && used + h > ANSWER_ROWS_H) {
+      pages.push(page);
+      page = [];
+      used = 0;
+    }
+    page.push(w);
+    used += h;
+  }
+  if (page.length > 0) pages.push(page);
+  return pages;
+}
+
 export function needsCountsPage(hasShares: boolean, parties: string[]): boolean {
   return !hasShares || parties.length > 0;
 }
@@ -227,6 +282,8 @@ export function countQuestionPages(
     const b = analyse(dataset, q, filter);
     return {
       full: needsOwnSlide(q, b),
+      // The answers as written, which take as many pages as they have rows.
+      written: listsAnswers(dataset, q, filter) ? writtenAnswers(dataset, q, filter) : [],
       counts:
         !namesStationsOnly(dataset, q) &&
         needsCountsPage(
@@ -239,6 +296,10 @@ export function countQuestionPages(
   for (let i = 0; i < planned.length; ) {
     const first = planned[i]!;
     i += 1;
+    if (first.written.length > 0) {
+      n += answerPages(first.written).length;
+      continue;
+    }
     if (!first.counts) continue;
     n += 1;
     const second = planned[i];

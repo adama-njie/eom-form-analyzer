@@ -50,6 +50,22 @@ const long = (ms: number) =>
 /** How that date reads in the interface. */
 export const CAMPAIGN_START_LABEL = short(CAMPAIGN_START);
 
+/**
+ * When a document was generated, as the mission writes a date.
+ *
+ * "02.12.2026 14:05", on the deck's cover and under the Word report's
+ * title, and built digit by digit rather than left to the locale: the
+ * tool is read on laptops set to several of them, and `toLocaleString`
+ * would write the same moment as "12/2/2026, 2:05 PM" on one of them.
+ * Local time, because the hour this says is the analyst's own - a
+ * briefing updated twice in a morning is told apart by the clock.
+ */
+export function updatedStamp(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
+  return `${date} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
 export type Period = 'all' | 'campaign' | 'before';
 
 export const PERIODS: { id: Period; label: string }[] = [

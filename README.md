@@ -822,6 +822,21 @@ entry still fits across the canvas - uncapped, "Police Intervention Unit" was
 four times wider than the slide, the spiral never found a spot for it, and the
 commonest answer to the question was missing from its own cloud.
 
+**And every other question is listed as it was written.** The third kind
+of text column - a village name, a station name, "If other, please specify" -
+is neither prose nor a constituency, and it used to be dropped from the
+export list altogether: the question was in the form, an observer had
+answered it, and nothing on screen said it had been left out. The form
+decides what is in the analysis; the tool only decides how to draw it. So
+every question the file holds is now in the list, and one that cannot be
+charted gets a table of its answers as written, commonest first, with a
+count beside any answer that more than one report gave. Nothing is merged
+by similarity, exactly as a cloud merges nothing: "Crab Island School" and
+"Crab island school" are two rows, because collapsing them would be the
+tool deciding which spelling the observer meant. The pages are packed by
+the room the answers need rather than ten to a page - one three-line
+answer is three rows' worth of slide.
+
 **A list of names is counted as names.** Half the free-text columns on a
 campaign form are not prose at all: they are lists, written with whatever
 separator the observer reached for - a comma, a slash, an ampersand, a plus,

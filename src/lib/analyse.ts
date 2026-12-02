@@ -1206,6 +1206,41 @@ export function textValues(
   return out;
 }
 
+export interface WrittenAnswer {
+  answer: string;
+  n: number;
+}
+
+/**
+ * The answers to a text question, as written, with how many wrote each.
+ *
+ * For the questions the tool cannot chart and would rather not guess at:
+ * "A.4 Village / Community", "B.3 Polling station name", every "If
+ * other, please specify". They were left out of the export list
+ * altogether, which is the one thing a form analysis may not do - the
+ * form asked the question and an observer answered it.
+ *
+ * As written, and nothing merged by similarity, exactly as a word cloud
+ * keeps two spellings of a name apart: "Crab Island School" and "Crab
+ * island school" are two rows, because collapsing them would be the
+ * tool deciding that an observer typed the wrong thing. Commonest
+ * first, then alphabetically, so the repeated answers - the ones worth
+ * a second look - are at the top of the first page.
+ */
+export function writtenAnswers(
+  dataset: Dataset,
+  question: Question,
+  rowFilter?: boolean[],
+): WrittenAnswer[] {
+  const counts = new Map<string, number>();
+  for (const value of textValues(dataset, question, rowFilter)) {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([answer, n]) => ({ answer, n }))
+    .sort((a, b) => b.n - a.n || a.answer.localeCompare(b.answer, 'en-GB'));
+}
+
 /** Whether this question's answers are prose worth a word cloud. */
 export function isWordCloud(
   dataset: Dataset,

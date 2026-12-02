@@ -537,9 +537,17 @@ export const DEPLOYMENT: Record<string, readonly string[]> = {
     'STO 0702',
     'STO 0801',
   ],
-  LSTO: ['LSTO 01', 'LSTO 02', 'LSTO 03', 'LSTO 04', 'LSTO 05', 'LSTO 06'],
+  LSTO: [
+    'LSTO 0102',
+    'LSTO 0103',
+    'LSTO 0104',
+    'LSTO 0105',
+    'LSTO 0202',
+    'LSTO 0203',
+    'LSTO 0502',
+  ],
   MEP: ['MEP 1', 'MEP 2', 'MEP 3'],
-  CT: ['CT 1', 'CT 2', 'CT 3', 'CO'],
+  CT: ['CT 1', 'CT 2', 'CT 3', 'CO', 'FPI/EEAS'],
 };
 
 /** How a team name is compared, so "lto01" and "LTO 01" are one team. */

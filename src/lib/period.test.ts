@@ -10,9 +10,27 @@ import {
   periodCounts,
   periodMask,
   periodNote,
+  updatedStamp,
 } from './period';
 
 const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
+
+describe('when a document was generated', () => {
+  it('writes the date and the hour as the mission writes them', () => {
+    // dd.mm.yyyy and a 24-hour clock, on the deck's cover and under the
+    // Word report's title. Built digit by digit rather than left to the
+    // locale: the tool is read on laptops set to several of them.
+    expect(updatedStamp(new Date(2026, 11, 2, 9, 5))).toBe('02.12.2026 09:05');
+    expect(updatedStamp(new Date(2026, 11, 2, 18, 40))).toBe('02.12.2026 18:40');
+  });
+
+  it('is the hour on the analyst’s own clock', () => {
+    // A briefing updated twice in a morning is told apart by the clock,
+    // so this is local time and not the UTC the period filter reads.
+    const now = new Date(2026, 11, 2, 23, 30);
+    expect(updatedStamp(now)).toContain(String(now.getHours()).padStart(2, '0'));
+  });
+});
 
 describe('reading a date', () => {
   it('reads the ISO dates the mission\u2019s own exports write', () => {
@@ -168,6 +186,12 @@ describe('an export of one period', () => {
     expect(await cover('campaign')).toContain(
       'Campaign period only: events from 16 November 2026',
     );
+  });
+
+  it('stamps the cover with the date and the hour', async () => {
+    // "Updated 02.12.2026 14:05". A deck is rebuilt through a long day
+    // and the hour is how a reader tells two copies of it apart.
+    expect(await cover('all')).toMatch(/<a:t>\d\d\.\d\d\.\d{4} \d\d:\d\d<\/a:t>/);
   });
 
   it('says how many reports it had to leave out', async () => {

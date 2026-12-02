@@ -9,12 +9,13 @@ import {
   findings,
   scoreLabel,
   textValues,
+  writtenAnswers,
   reportsByPlace,
   type Dataset,
 } from '@/lib/analyse';
 import { describe, describeFinding, executiveSummary } from '@/lib/narrative';
-import { JUDGED } from '@/lib/pptx';
-import type { ExportSelection } from '@/lib/selection';
+import { JUDGED, answerHead } from '@/lib/pptx';
+import { listsAnswers, type ExportSelection } from '@/lib/selection';
 import type { Question } from '@/lib/schema';
 import { wordFrequencies } from '@/lib/text';
 
@@ -197,10 +198,45 @@ function PrintQuestion({
   filter?: boolean[];
 }) {
   const b = useMemo(() => analyse(dataset, q, filter), [dataset, q, filter]);
-  const words = useMemo(
-    () => (q.kind === 'text' ? wordFrequencies(textValues(dataset, q, filter), 45) : null),
+  // A question the tool does not chart is listed as it was written, as
+  // the deck and the dashboard list it. See `listsAnswers`.
+  const listed = useMemo(
+    () => (listsAnswers(dataset, q, filter) ? writtenAnswers(dataset, q, filter) : null),
     [dataset, q, filter],
   );
+  const words = useMemo(
+    () =>
+      q.kind === 'text' && !listsAnswers(dataset, q, filter)
+        ? wordFrequencies(textValues(dataset, q, filter), 45)
+        : null,
+    [dataset, q, filter],
+  );
+  if (listed) {
+    const repeated = listed.some((w) => w.n > 1);
+    return (
+      <article className="print-q">
+        <h3>
+          <span className="qcode">{q.code}</span> {q.label}
+        </h3>
+        <table className="plain">
+          <thead>
+            <tr>
+              <th>{answerHead(q)}</th>
+              {repeated && <th>Reports</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {listed.map((w) => (
+              <tr key={w.answer}>
+                <td>{w.answer}</td>
+                {repeated && <td>{w.n}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </article>
+    );
+  }
   if (words) {
     return (
       <article className="print-q">

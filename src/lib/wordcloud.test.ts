@@ -4,7 +4,12 @@ import { buildDataset, isTeamQuestion } from './analyse';
 import { layoutCloud } from './chartImage';
 import { buildDeck } from './pptx';
 import { inferSchema, toTable } from './schema';
-import { defaultSelection, exportableQuestions, questionKey } from './selection';
+import {
+  defaultSelection,
+  exportableQuestions,
+  listsAnswers,
+  questionKey,
+} from './selection';
 
 /**
  * A form with one prose question and one identifier column.
@@ -58,12 +63,16 @@ function stubCanvas() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a prose question in the deck', () => {
-  it('is exportable, and an identifier column is not', () => {
+  it('is exportable, and so is every other question the form asks', () => {
     const table = toTable(grid());
     const ds = buildDataset(table, inferSchema(table));
     const codes = exportableQuestions(ds).map((q) => q.code);
     expect(codes).toContain('C.10');
-    expect(codes).not.toContain('B.1');
+    // The list used to hold the prose and leave out everything else
+    // written in, so a question the form asked was missing from the
+    // dialogue with nothing to say it had been dropped. The analyst
+    // decides; the tool offers all of them.
+    expect(codes).toContain('B.1');
     // Eight reports from eight teams is a column of distinct values,
     // which is free text by every test here, and it is still the page
     // that says who has filed.
@@ -75,11 +84,13 @@ describe('a prose question in the deck', () => {
     const table = toTable(grid());
     const ds = buildDataset(table, inferSchema(table));
     // The team numbers are free text too, and are a page of their own
-    // rather than a cloud of team names. See `isTeamQuestion`.
+    // rather than a cloud of team names (see `isTeamQuestion`); the
+    // constituency is charted in geographic order.
     const prose = exportableQuestions(ds).filter(
-      (q) => q.kind === 'text' && !isTeamQuestion(ds, q),
+      (q) => q.kind === 'text' && !isTeamQuestion(ds, q) && !listsAnswers(ds, q),
     );
     expect(prose).toHaveLength(1);
+    expect(prose[0]!.code).toBe('C.10');
 
     const deck = buildDeck(ds, undefined, {
       selection: {

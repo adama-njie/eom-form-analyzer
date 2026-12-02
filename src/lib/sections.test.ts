@@ -14,6 +14,7 @@ import {
   teamReports,
 } from './analyse';
 import { answerHead, colourFor } from './pptx';
+import { deployedTeams } from './gambia';
 import { COUNT, SCALE } from './theme';
 import { inferSchema, parseCode, toTable } from './schema';
 
@@ -87,6 +88,30 @@ describe('the page of teams', () => {
     const sto = teamReports(form()).find((p) => p.label === 'STO')!;
     expect(sto.counts.map((c) => c.n)).toEqual([0, 0, 0, 1, 0, 0, 1, 0, 0, 0]);
     expect(sto.counts.map((c) => c.label)[4]).toBe('STO 0402');
+  });
+
+  it('lists the teams the mission deployed, as the mission numbers them', () => {
+    /*
+     * The roster, which is the one thing the reports cannot say: a team
+     * that has filed nothing is absent from the file by definition.
+     *
+     * The seven LSTO teams are numbered as the short-term teams are -
+     * "LSTO 0102" is a region and a team, not team one hundred and two -
+     * so no numbering could be inferred from the two that filed, and
+     * the contact teams are not numbered at all beyond the fourth.
+     */
+    expect(deployedTeams('LSTO')).toEqual([
+      'LSTO 0102',
+      'LSTO 0103',
+      'LSTO 0104',
+      'LSTO 0105',
+      'LSTO 0202',
+      'LSTO 0203',
+      'LSTO 0502',
+    ]);
+    expect(deployedTeams('CT')).toEqual(['CT 1', 'CT 2', 'CT 3', 'CO', 'FPI/EEAS']);
+    // And a report names its team however it was typed.
+    expect(deployedTeams('lsto')).toEqual(deployedTeams('LSTO'));
   });
 
   it('falls back to the numbering for a type the roster does not list', () => {

@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 337 tests
+npm test           # vitest, 348 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 294 tests and skips 43. Everything
+the file is absent, so a fresh clone runs 305 tests and skips 43. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -628,6 +628,42 @@ geography.
   otherwise be split onto a page of its own, which is precisely the
   question worth seeing beside the others. Twelve rows to a page, then
   the section continues on another.
+- **Every question the form asks is in the export list.** The form
+  decides what the analysis covers; the tool only decides how to draw
+  it. `exportableQuestions` used to keep a text question only where its
+  answers were prose, which gets a cloud, or where it named a
+  constituency, which gets a chart - so "A.4 Village / Community", "A.5
+  Specific location of the event", "B.3 Polling station name" and every
+  "If other, please specify" were missing from the dialogue, from the
+  dashboard and from the tables export, with nothing anywhere saying
+  they had been left out. What is still left out is what the form did
+  not ask: the `meta` columns, and the blank and legend columns
+  `classify` has already dropped.
+  **A question the tool cannot chart is listed as it was written** -
+  `listsAnswers` decides which, `writtenAnswers` tallies them, and the
+  deck, the dashboard, the Word report and print all draw the same
+  table. Fifty villages written by sixty-four observers are fifty bars
+  of one, each labelled 2%, which answers a question nobody asked.
+  Commonest first, so a repeated answer is at the top of the first
+  page, and the count column only where some answer repeats: a column
+  of ones is a column of nothing. Nothing is merged by similarity, as
+  nothing in a cloud is - "Crab Island School" and "Crab island school"
+  are two rows, because collapsing them would be the tool deciding
+  which spelling the observer meant. There is no map and no shares
+  page after it: "Fajara" is not an answer a second page can say more
+  about.
+  **The pages are packed by the room the answers need**, not ten to a
+  page: `answerPages`, which the deck draws from and the dialogue
+  counts from, holds ten rows of one line - what the station tables
+  hold - or as few as three of the longest, because PowerPoint grows a
+  row to fit its text and draws the last one off the foot of the page.
+- **A document says when it was generated, to the minute.**
+  `updatedStamp` in `period.ts`: "02.12.2026 16:13" on the deck's cover
+  and under the Word report's title. Built digit by digit rather than
+  left to `toLocaleString`, which writes the same moment as
+  "12/2/2026, 2:05 PM" on a laptop set to another locale, and in local
+  time rather than the UTC the period filter reads - a briefing rebuilt
+  twice in a morning is told apart by the hour.
 - **The deployment is the mission's, and `DEPLOYMENT` is where it is
   written.** Which teams have not reported is what this page is read
   for during a deployment, and the reports cannot answer it: a team
@@ -637,7 +673,9 @@ geography.
   region and a team rather than team four hundred and one. So the
   roster is listed in `gambia.ts` beside the register, for the same
   reason: it is the mission's own figure, known before a report was
-  filed. `withEveryTeam` draws every team on it with nought against the
+  filed. The seven LSTO teams are numbered the same way - "LSTO 0102"
+  is a region and a team - and the five contact teams are not numbered
+  past the third: CT 1 to CT 3, the CO and FPI/EEAS. `withEveryTeam` draws every team on it with nought against the
   ones that have not reported, and a team that files and is not on the
   roster goes after them rather than being dropped - a roster that
   swallowed a report would be worse than one that is out of date; that

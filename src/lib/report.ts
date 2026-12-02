@@ -33,17 +33,24 @@ import {
   ratingQuestions,
   scoreLabel,
   textValues,
+  writtenAnswers,
   reportsByPlace,
   turnoutByHour,
   type Dataset,
 } from './analyse';
 import { barChartPng, meanBarsPng, stackedByAreaPng, wordCloudPng } from './chartImage';
 import { wordFrequencies } from './text';
+import { updatedStamp } from './period';
 import { mapPng } from './mapImage';
 import { describe, describeFinding, executiveSummary } from './narrative';
-import { JUDGED, colourFor, fillsFor } from './pptx';
+import { JUDGED, answerHead, colourFor, fillsFor } from './pptx';
 import { ACCENT_DEEP, CAT, FLAG, INK, MUTED } from './theme';
-import { exportFileName, selectedQuestions, type ExportSelection } from './selection';
+import {
+  exportFileName,
+  listsAnswers,
+  selectedQuestions,
+  type ExportSelection,
+} from './selection';
 import { AREA_WORDS } from './gambia';
 
 // One palette for every output. A figure that appears in the deck and in
@@ -166,7 +173,7 @@ export async function buildReport(
         new TextRun({
           text: `${cov.reports} observer reports  ·  ${cov.groupsCovered} of ${cov.groupsTotal} ${
             dataset.geo ? AREA_WORDS[dataset.division].many : 'districts'
-          }  ·  generated ${new Date().toLocaleDateString('en-GB')}`,
+          }  ·  generated ${updatedStamp()}`,
           size: 20,
           color: MUTED,
         }),
@@ -395,6 +402,34 @@ export async function buildReport(
 
       children.push(h(`${q.code} ${q.label}`.trim(), HeadingLevel.HEADING_3));
       children.push(body(describe(q, b, dataset.geo)));
+
+      /*
+       * A question the tool does not chart is listed as it was written,
+       * as the deck lists it. A cloud of village names counted word by
+       * word would make "Serekunda" and "West" two entries.
+       */
+      if (listsAnswers(dataset, q, filter)) {
+        const written = writtenAnswers(dataset, q, filter);
+        if (written.length === 0) continue;
+        const repeated = written.some((w) => w.n > 1);
+        children.push(
+          table(
+            repeated ? [answerHead(q), 'Reports'] : [answerHead(q)],
+            written.map((w) => (repeated ? [w.answer, String(w.n)] : [w.answer])),
+            repeated ? [78, 22] : [100],
+          ),
+        );
+        children.push(
+          caption(
+            `Table ${figure}. ${q.code} ${q.label}`.trim() +
+              ` - answers as written, from ${written.reduce((t, w) => t + w.n, 0)} of ${
+                cov.reports
+              } reports.`,
+          ),
+        );
+        figure += 1;
+        continue;
+      }
 
       if (q.kind === 'text') {
         const words = wordFrequencies(textValues(dataset, q, filter));

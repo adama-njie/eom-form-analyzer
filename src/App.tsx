@@ -28,6 +28,7 @@ import {
   stationsObserved,
   textValues,
   turnoutByHour,
+  writtenAnswers,
   type Breakdown,
   type Dataset,
 } from '@/lib/analyse';
@@ -43,7 +44,7 @@ import { inferSchema, toTable, type Question, type Table } from '@/lib/schema';
 import { AREA_WORDS, type Division } from '@/lib/gambia';
 import { wordFrequencies } from '@/lib/text';
 import { downloadCsv, exportAllTables } from '@/lib/export';
-import { exportPptx } from '@/lib/pptx';
+import { answerHead, exportPptx } from '@/lib/pptx';
 import { exportReport } from '@/lib/report';
 import MapTab from '@/components/MapTab';
 import ExportDialog, { type ExportKind } from '@/components/ExportDialog';
@@ -53,6 +54,7 @@ import {
   defaultTitle,
   exportFileName,
   exportableQuestions,
+  listsAnswers,
   selectedQuestions,
   type ExportSelection,
 } from '@/lib/selection';
@@ -885,6 +887,16 @@ function QuestionCard({
         : null,
     [dataset, q, filter],
   );
+  /*
+   * A question the tool does not chart is listed as it was written,
+   * exactly as the deck lists it: fifty villages written by sixty-four
+   * observers are fifty bars of one, each labelled 2%, which answers a
+   * question nobody asked. See `listsAnswers`.
+   */
+  const listed = useMemo(
+    () => (listsAnswers(dataset, q, filter) ? writtenAnswers(dataset, q, filter) : null),
+    [dataset, q, filter],
+  );
   const judged = JUDGED.test(q.label);
   // The order a chart reads in, which for a scale is best first. The
   // deck and the screen take it from the same place.
@@ -914,6 +926,25 @@ function QuestionCard({
 
       {words && <WordCloud words={words} />}
 
+      {listed && (
+        <table className="plain scroll">
+          <thead>
+            <tr>
+              <th>{answerHead(q)}</th>
+              {listed.some((w) => w.n > 1) && <th>Reports</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {listed.map((w) => (
+              <tr key={w.answer}>
+                <td>{w.answer}</td>
+                {listed.some((x) => x.n > 1) && <td>{w.n}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
       {b.percent && <PercentPanel p={b.percent} division={dataset.division} />}
 
       {q.kind === 'numeric' && !b.percent && b.numeric && (
@@ -930,7 +961,7 @@ function QuestionCard({
         <Donut counts={shown} scale={chartScale(q, b.total)} />
       )}
 
-      {(q.kind === 'multi' || q.kind === 'time' || (q.kind === 'text' && !words) ||
+      {(q.kind === 'multi' || q.kind === 'time' || (q.kind === 'text' && !words && !listed) ||
         ((q.kind === 'categorical' || q.kind === 'ordinal') && shown.length > 6)) && (
         <BarList counts={shown} judged={judged} scale={chartScale(q, b.total)} />
       )}
