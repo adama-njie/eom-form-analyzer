@@ -166,7 +166,7 @@ describe('the sentence under a worked-out share', () => {
   it('does not call it an estimate, because no observer estimated it', () => {
     const ds = form();
     const question = ds.questions.find((x) => x.code === 'E.1.1')!;
-    expect(sentence(question, analyse(ds, question), true)).toContain(
+    expect(sentence(question, analyse(ds, question), ds)).toContain(
       '39%, as a share of polling staff members (14 of 36), across 6 reports.',
     );
   });

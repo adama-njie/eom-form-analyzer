@@ -247,10 +247,11 @@ describe('a question across the country', () => {
 
   it('is the nation, the kind of station, and then each area', () => {
     const shares = sharesAcross(form(), q('F.1'))!;
+    // A polling-day form, which reports against the seven regions.
     expect(shares.panels.map((p) => p.title)).toEqual([
       'National',
       'By station type',
-      'By Local Government Area',
+      'By region',
     ]);
     expect(shares.answers).toEqual(['Yes', 'No']);
   });

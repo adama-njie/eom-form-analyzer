@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 348 tests
+npm test           # vitest, 363 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 305 tests and skips 43. Everything
+the file is absent, so a fresh clone runs 319 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -134,6 +134,20 @@ geography.
   does not know The Gambia had only the eight area names to place a
   circle by. A town is dropped rather than drawn over anything: a
   landmark that obscures the data is worse than no landmark.
+  **The shaded maps name them too**, for the same reason and off the
+  same list - `mapPng` and `GambiaMap`, white with the dark halo every
+  label on those maps wears rather than the bubble map's grey, because
+  the fill under a town runs from almost white to the full accent and
+  one grey would disappear at one end of that ramp. The name goes
+  beside the dot, or under it, or over it, and the town is dropped
+  where none of those is clear - including where the dot itself would
+  land on a label, which no amount of moving the name can help: Soma
+  stands under the "o" of "Mansa Konko". The space already taken is
+  measured as a box and not as a circle on the half-width, which kept a
+  town clear for half the height of the country and dropped Farafenni
+  for sharing a latitude with a name it was nowhere near. What survives
+  on a national map is three or four towns, which is three or four more
+  than the eight area names gave a reader.
   **Circles are pushed off one another where they overlap.**
   Latrikunda Sabiji, Serekunda, Tallinding Kunjang and Bundungka Kunda
   are inside two kilometres of each other and Jeshwang and Serekunda
@@ -195,13 +209,19 @@ geography.
   Janjanbureh. Read as eight, a complete seven-region deployment counts
   "7 / 8" and the map hatches Kuntaur, which on these maps means "nobody
   observed here". The name cannot settle it - both divisions call the
-  place Janjanbureh - so `divisionOf` reads the evidence: a report filed
-  from Kuntaur, the form's own list of areas in the headers of a question
-  split by area, or a Kuntaur constituency filed under Janjanbureh.
-  Eight when nothing says otherwise, because reading an eight-area file
-  as seven would report a deployment that never reached Kuntaur as
-  complete coverage, and the header has the switch for the file that says
-  nothing either way. Everything that groups, counts, shades or divides
+  place Janjanbureh - so `divisionOf` reads the evidence: the area
+  question's own wording, a report filed from Kuntaur, the form's own
+  list of areas in the headers of a question split by area, or a
+  Kuntaur constituency filed under Janjanbureh. **The wording is the
+  first of those and the default is seven.** It was eight, on the
+  argument that reading an eight-area file as seven would report a
+  deployment that never reached Kuntaur as complete coverage - but the
+  collation form asks for no constituency, asks its areas in one column
+  and was filed from no Kuntaur centre, so it had no evidence at all
+  and forty pages said "LGA" about a form that says region. Three of
+  the four forms ask for the region; the one that asks for the Local
+  Government Area says so in the question, which is now read first, and
+  the header still has the switch. Everything that groups, counts, shades or divides
   by area goes through `dataset.areas`, and the words come from
   `AREA_WORDS[dataset.division]`, so nothing has its own idea of how many
   areas there are.
@@ -289,7 +309,14 @@ geography.
   the largest answer - the largest answer is exactly what the tail is
   for, and on the closing form one station reported 678 citizen
   observers, which under the old test cost the question its page all
-  over again. Six distinct voter-list totals are still six sizes of
+  over again. **Nor is the count of distinct answers a test**, and that
+  was one too, at most eight: the opening form's E.3 was answered 0, 1,
+  2, 3, 4, 5, 6, 9 and 20, every one of them a handful of people
+  standing in a polling station, and nine answers lost the question its
+  page. What the cap was reaching for is that a tail has to be a tail,
+  so the test is the share the tail takes - at most half. A hundred
+  reports answered 0 to 99 would otherwise come out as four bands of
+  one report and a fifth holding ninety-six. Six distinct voter-list totals are still six sizes of
   station: "3,300 or more" said about one report is not a band. The
   station with 678 is in the exported table and in Data quality.
   `rampColour` has the same limit for the same reason: against a range
@@ -312,6 +339,14 @@ geography.
   a column per area and the settled column is blank for every report
   filed from anywhere else. The table needs no canvas, so it is drawn
   whether or not the maps are.
+  **The place is whatever the form calls it** - `stationQuestion` takes
+  a name, then a number, then a location, and `placeHead` heads the
+  column from that question's own wording. The collation form says only
+  "B.2 Collation centre location" about where a report came from, and
+  without it the table under section G named the area and nothing else:
+  two rows reading "Banjul" and "Janjanbureh", which is a list of
+  regions rather than of the centres the mission went to. Anything that
+  will not shorten to a heading is headed "Place".
 - **So is a follow-up to a Yes/No question.** `namesStations` and
   `answeredReports`, drawn by the same table. "D.1.1 If No to D.1 the
   delay was" is asked only of the reports that said the station did not
@@ -823,9 +858,40 @@ geography.
   that reached the question, so a follow-up asked only of the reports
   that answered Yes is not a share of a different denominator on every
   page.
+- **The figures no chart carries go in a strip under the question.**
+  `questionFigures` and `drawFigureStrip`, on the question's own page
+  and on its shares page, in the panel grey: a caption and a figure,
+  side by side where they fit and stacked where they do not, because a
+  figure wrapped onto a second line reads as two figures.
+  **A tick box per party says how many ticked none of them.**
+  `blockPresence`: the options are shares of the reports and the rows
+  overlap, so the one thing the chart cannot be added up to say is what
+  a briefing reads it for - "E.2 Polling agents present" with no agent
+  at all is a station nobody was watching. Not for a follow-up block:
+  "D.4.1 If Yes, please specify who" is put only to the reports that
+  answered Yes, so a report that ticked nothing in it was never asked,
+  and counting those as "none" would say nobody interfered where nobody
+  was asked.
+  **And a count says its mean and its total.** `countAverage`, for a
+  question whose wording counts something - how many, the number of -
+  and which is not already a rate or a share of a parent count. The
+  composition says what share of stations had none and what share had
+  four or more, and the mission's next question is the national
+  average. **With the answer that set it, where one report wrote more
+  than half the total**: the closing form's E.3 was answered 0, 1, 2,
+  3, 4 and 678, and a mean of 86.9 citizen observers per polling
+  station is true of nowhere and is exactly the figure a mission would
+  repeat in public. The mean is what was asked for, so it stands and
+  "Highest answer 678" stands beside it. The dashboard and the Word
+  report say the same things in their own words, as they do for every
+  other figure.
 - **Numbers are counted in bands from the start**, not banded at the chart.
   The bands are what `byArea` and `byParty` hold, so a numeric question can be
-  compared across party and area.
+  compared across party and area. `countsBy` bands them too, which it
+  did not: the station-type panel tallied "678" as written, found no
+  such label on the chart and dropped it, so the closing form's page
+  said no station had four or more citizen observers while the national
+  column beside it said three did.
 - **A question that asks for a percentage is averaged, not banded.** B.8 and
   B.9 are already rates, so the figure, the figure by party and the figure by
   LGA is what they get - `isPercentageQuestion` and `percentageOf` in

@@ -76,22 +76,38 @@ describe('which division a file reports against', () => {
     // area: only a region called Janjanbureh can hold Lower Saloum.
     const rowLga = ['JAN' as const];
     expect(divisionOf([], rowLga, ['Lower Saloum'])).toBe('region');
-    expect(divisionOf([], rowLga, ['Niamina West'])).toBe('lga');
+    // Niamina West is a Janjanbureh constituency either way, so it says
+    // nothing, and a file that says nothing is seven.
+    expect(divisionOf([], rowLga, ['Niamina West'])).toBe('region');
   });
 
-  it('reads eight where the file says nothing either way', () => {
-    /*
-     * The conservative answer. Reading an eight-area file as seven would
-     * report a deployment that never reached Kuntaur as complete
-     * coverage, and a coverage figure that overstates itself is the one
-     * mistake this tool must not make.
-     */
+  it('reads eight where the question names the Local Government Area', () => {
+    // The campaign form asks for it in so many words; the forms that ask
+    // for the region name neither division in the header.
     const table = toTable([
       ['A.2 Local Government Area (LGA)', 'B.5 Was a candidate present'],
       ['Banjul', 'Yes'],
       ['Basse', 'No'],
     ]);
     expect(buildDataset(table, inferSchema(table)).division).toBe('lga');
+  });
+
+  it('reads seven where the form names neither division', () => {
+    /*
+     * The collation form asks for the "collation centre area", has no
+     * constituency question and no column split by area, so nothing in
+     * it says either way. Read as eight it counted the mission's seven
+     * regions against eight and called them Local Government Areas on
+     * every page of the deck.
+     */
+    const table = toTable([
+      ['B.1 Collation centre area', 'B.2 Collation centre location', 'C.2 Is there unrest?'],
+      ['Banjul', 'Banjul City Council', 'No'],
+      ['Janjanbureh', 'Janjanbureh Town Hall', 'Yes'],
+    ]);
+    const ds = buildDataset(table, inferSchema(table));
+    expect(ds.division).toBe('region');
+    expect(ds.areas).toHaveLength(7);
   });
 
   it('lets the analyst say otherwise', () => {

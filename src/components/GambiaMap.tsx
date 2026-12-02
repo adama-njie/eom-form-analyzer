@@ -82,6 +82,90 @@ export function GambiaMap({
   const active = hover ?? selected ?? null;
   const activeRate = active ? byPlace.get(active) : undefined;
 
+  /*
+   * A few towns as landmarks, as the deck's map draws them.
+   *
+   * A shaded map is the country with eight words written in it, so a
+   * reader who does not know The Gambia had nothing to place an area by
+   * but those eight. Not a town its own area is already named after -
+   * every LGA is named for its capital - and dropped rather than drawn
+   * over anything, because a landmark that obscures the figure beside it
+   * is worse than no landmark. See `TOWNS`.
+   */
+  const towns = useMemo(() => {
+    if (compact) return [];
+    const size = 15;
+    const townSize = size * 0.62;
+    // The same measure the names are dropped by, for the same reason:
+    // an SVG text node cannot be measured before it is drawn.
+    const widthOf = (text: string, at: number) => text.length * at * 0.55;
+    /*
+     * A box rather than a circle. Measured as a circle on the
+     * half-width, "Mansa Konko" kept a town clear for half the height
+     * of the country, and Farafenni was dropped for standing on the
+     * same latitude as a name it was nowhere near.
+     */
+    const taken = drawn.flatMap(({ name, label, width }) => {
+      const fits = widthOf(name, size) <= width;
+      const halfH = size * 0.6;
+      return [
+        ...(fits
+          ? [{ cx: label[0], cy: label[1] - 4, halfW: widthOf(name, size) / 2, halfH }]
+          : []),
+        { cx: label[0], cy: label[1] + 13, halfW: size, halfH },
+      ];
+    });
+    const named = new Set(shapes.map((sh) => sh.key.toLowerCase()));
+    const out: {
+      name: string;
+      x: number;
+      y: number;
+      at: [number, number];
+      size: number;
+    }[] = [];
+    for (const town of TOWNS.filter((t) => !named.has(t.name.toLowerCase()))) {
+      const [tx, ty] = projector.project(town.lon, town.lat);
+      const w = widthOf(town.name, townSize);
+      if (tx < 0 || ty < 0 || ty > projector.height) continue;
+      const gap = townSize * 0.5;
+      // The dot cannot move, so a dot that lands on a label is a town
+      // this map has no room for, whatever the name beside it does.
+      const dot = townSize * 0.36;
+      if (
+        taken.some(
+          (sp) =>
+            Math.abs(sp.cx - tx) < sp.halfW + dot && Math.abs(sp.cy - ty) < sp.halfH + dot,
+        )
+      ) {
+        continue;
+      }
+      // Beside the dot, or under it, or over it, as the deck's map
+      // places them: Farafenni and Soma both stand where an area name
+      // is written across the middle of the country.
+      const at = (
+        [
+          [tx + gap, ty],
+          [tx - gap - w, ty],
+          [tx - w / 2, ty + townSize * 1.2],
+          [tx - w / 2, ty - townSize * 1.2],
+        ] as [number, number][]
+      ).find(([x, y]) => {
+        if (x < 0 || x + w > projector.width) return false;
+        if (y < townSize || y > projector.height) return false;
+        return !taken.some(
+          (sp) =>
+            Math.abs(sp.cx - (x + w / 2)) < sp.halfW + w / 2 + 4 &&
+            Math.abs(sp.cy - y) < sp.halfH + townSize * 0.6,
+        );
+      });
+      if (at === undefined) continue;
+      out.push({ name: town.name, x: tx, y: ty, at, size: townSize });
+      taken.push({ cx: at[0] + w / 2, cy: at[1], halfW: w / 2, halfH: townSize * 0.6 });
+      taken.push({ cx: tx, cy: ty, halfW: townSize * 0.4, halfH: townSize * 0.4 });
+    }
+    return out;
+  }, [compact, drawn, shapes, projector]);
+
   return (
     <figure className="m-0">
       <svg
@@ -187,6 +271,21 @@ export function GambiaMap({
               </g>
             );
           })}
+
+        {towns.map((town) => (
+          <g key={`town-${town.name}`} pointerEvents="none">
+            <circle cx={town.x} cy={town.y} r={town.size * 0.18} fill="#fff" />
+            <text
+              x={town.at[0]}
+              y={town.at[1]}
+              dominantBaseline="central"
+              className="map-town"
+              style={{ fontSize: town.size }}
+            >
+              {town.name}
+            </text>
+          </g>
+        ))}
       </svg>
 
       {activeRate && (

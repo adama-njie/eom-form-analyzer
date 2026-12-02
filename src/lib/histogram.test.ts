@@ -21,6 +21,24 @@ describe('numeric binning', () => {
     expect(bins.reduce((a, b) => a + b.n, 0)).toBe(100);
   });
 
+  it('gathers a tail only where the tail is a tail', () => {
+    /*
+     * A count of a few things is banded one value to a band with the
+     * rest gathered - "0", "1", "2", "3", "4 or more" - and the test
+     * is the share that gathering takes. Nine distinct answers off
+     * eleven reports of a polling station are still a count; a hundred
+     * reports answered 0 to 99 are a spread, and banded that way they
+     * would be four bands of one report and a fifth holding
+     * ninety-six, which is a composition of nothing.
+     */
+    const counted = histogram([0, 1, 2, 3, 4, 5, 6, 9, 20, 1, 2]);
+    expect(counted.map((b) => b.label)).toEqual(['0', '1', '2', '3', '4 or more']);
+    expect(counted[4]!.n).toBe(5);
+
+    const spread = histogram(Array.from({ length: 40 }, (_, i) => i));
+    expect(spread.every((b) => b.label.includes(' to '))).toBe(true);
+  });
+
   it('places every value in exactly one band', () => {
     const values = [3, 17, 42, 88, 101, 250, 7, 19, 64, 77, 90, 150, 199, 200, 201];
     const bins = histogram(values);

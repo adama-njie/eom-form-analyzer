@@ -23,6 +23,9 @@ import {
   ratingOf,
   ratingQuestions,
   reportsByPlace,
+  blockPresence,
+  countAverage,
+  countLabel,
   scoreLabel,
   centresObserved,
   stationsObserved,
@@ -877,6 +880,7 @@ function QuestionCard({
   filter?: boolean[];
 }) {
   const b: Breakdown = useMemo(() => analyse(dataset, q, filter), [dataset, q, filter]);
+  const presence = useMemo(() => blockPresence(dataset, q, filter), [dataset, q, filter]);
   // Only prose gets a cloud. The constituency question is also a text
   // column, and a cloud of place names sized by how often each was observed
   // is a worse version of the bar chart it gets instead.
@@ -953,6 +957,12 @@ function QuestionCard({
           <BarList counts={shown} scale={chartScale(q, b.total)} />
           <p className="muted small">
             {b.numeric.n} reports, totalling {b.numeric.sum.toLocaleString('en-GB')}.
+            {/* And the mean the deck's slide carries, with the answer
+                that set it where one report wrote most of the total. */}
+            {countAverage(q, b) && ` Mean ${countLabel(countAverage(q, b)!.mean)} per report`}
+            {countAverage(q, b)?.outlier &&
+              `, the highest being ${countAverage(q, b)!.highest.toLocaleString('en-GB')}`}
+            {countAverage(q, b) && '.'}
           </p>
         </>
       )}
@@ -964,6 +974,16 @@ function QuestionCard({
       {(q.kind === 'multi' || q.kind === 'time' || (q.kind === 'text' && !words && !listed) ||
         ((q.kind === 'categorical' || q.kind === 'ordinal') && shown.length > 6)) && (
         <BarList counts={shown} judged={judged} scale={chartScale(q, b.total)} />
+      )}
+
+      {/* How many reports ticked nothing at all, which the options read
+          one against another cannot say. See `blockPresence`. */}
+      {presence && (
+        <p className="muted small">
+          At least one of these on {presence.any} of {presence.reports} reports (
+          {Math.round((presence.any / presence.reports) * 100)}%); none on {presence.none} (
+          {Math.round((presence.none / presence.reports) * 100)}%).
+        </p>
       )}
 
       {q.kind === 'ordinal' && shown.length <= 6 && (

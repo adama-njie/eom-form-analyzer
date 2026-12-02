@@ -12,7 +12,18 @@
  */
 
 import type { Breakdown, Dataset, Finding } from './analyse';
-import { analyse, basisLine, coverage, findings, meanLabel, realTotal, scoreLabel } from './analyse';
+import {
+  analyse,
+  basisLine,
+  blockPresence,
+  countAverage,
+  countLabel,
+  coverage,
+  findings,
+  meanLabel,
+  realTotal,
+  scoreLabel,
+} from './analyse';
 import type { Question } from './schema';
 
 function pct(v: number): string {
@@ -26,9 +37,14 @@ function list(items: string[], conjunction = 'and'): string {
 }
 
 /** One or two sentences describing a single question's result. */
-export function describe(q: Question, b: Breakdown, geo: boolean): string {
+export function describe(
+  q: Question,
+  b: Breakdown,
+  dataset: Dataset,
+  filter?: boolean[],
+): string {
   if (b.answered === 0) return 'No reports answered this question.';
-  const area = geo ? 'area' : 'district';
+  const area = dataset.geo ? 'area' : 'district';
 
   if (b.percent) {
     // A percentage is already a rate, so the thing to report is its
@@ -69,9 +85,17 @@ export function describe(q: Question, b: Breakdown, geo: boolean): string {
   }
 
   if (q.kind === 'numeric' && b.numeric) {
-    // Deliberately not the mean. Where the answers cluster, and how heavy the
-    // top band is, is what a reader can act on; an average of a count with a
-    // long tail describes a station that does not exist.
+    /*
+     * Where the answers cluster first, and the mean after it.
+     *
+     * The mean came last here for a long time and then not at all: an
+     * average of a count with a long tail describes a station that
+     * does not exist. It is what a mission asks of "how many citizen
+     * observers are present", so it is written - with the answer that
+     * set it, where one report wrote most of the total, which is the
+     * sentence that stops 86.9 being read as a typical station. See
+     * `countAverage`.
+     */
     const bins = b.numeric.bins;
     const top = bins.reduce((a, c) => (c.n > a.n ? c : a), bins[0]!);
     const highest = [...bins].reverse().find((c) => c.n > 0);
@@ -79,6 +103,14 @@ export function describe(q: Question, b: Breakdown, geo: boolean): string {
       `Reported by ${b.numeric.n} ${b.numeric.n === 1 ? 'team' : 'teams'}, totalling ${b.numeric.sum.toLocaleString('en-GB')}.`,
       `Most gave ${top.label} (${top.n}, ${pct(top.pct)}).`,
     ];
+    const avg = countAverage(q, b);
+    if (avg) {
+      sentences.push(
+        avg.outlier
+          ? `The mean is ${countLabel(avg.mean)} per report, set by a single answer of ${avg.highest.toLocaleString('en-GB')}.`
+          : `The mean is ${countLabel(avg.mean)} per report.`,
+      );
+    }
     if (highest && highest.label !== top.label) {
       sentences.push(
         `The highest was ${highest.label}, from ${highest.n} ${highest.n === 1 ? 'team' : 'teams'}.`,
@@ -102,7 +134,22 @@ export function describe(q: Question, b: Breakdown, geo: boolean): string {
       .sort((a, c) => c.n - a.n)
       .slice(0, 3)
       .map((c) => `${c.label} (${c.n})`);
-    return `Selected on ${b.answered} reports. Most often ${list(top)}.`;
+    const sentences = [`Selected on ${b.answered} reports. Most often ${list(top)}.`];
+    /*
+     * And how many reports ticked nothing at all.
+     *
+     * The options are read one against another here, and the question
+     * a briefing asks of "E.2 Polling agents present" is the one the
+     * list cannot answer: how many stations had an agent of any party
+     * in the room. See `blockPresence`.
+     */
+    const presence = blockPresence(dataset, q, filter);
+    if (presence) {
+      sentences.push(
+        `${presence.none} of ${presence.reports} reports (${Math.round((presence.none / presence.reports) * 100)}%) ticked none of them.`,
+      );
+    }
+    return sentences.join(' ');
   }
 
   /*

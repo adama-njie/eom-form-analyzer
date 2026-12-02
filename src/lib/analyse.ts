@@ -74,7 +74,7 @@ export interface Breakdown {
    * The total is retained because summing an observed count (voters served,
    * ballots issued) is a real figure; the averages are not.
    */
-  numeric?: { n: number; sum: number; bins: Count[] };
+  numeric?: { n: number; sum: number; highest: number; bins: Count[] };
   /** For ordinal questions scored 1..k, the mean score. */
   meanScore?: number;
   /**
@@ -155,6 +155,20 @@ export function meanLabel(value: number): string {
  */
 export function scoreLabel(value: number): string {
   return value.toFixed(1);
+}
+
+/**
+ * A mean of a count, written for a reader.
+ *
+ * One decimal, as a mean score is, and grouped: the mean of a voter
+ * list is 2,325.5, and written "2325.5" beside a total of "232,550" it
+ * reads as a different kind of number from the one it is a mean of.
+ */
+export function countLabel(value: number): string {
+  return value.toLocaleString('en-GB', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 }
 
 export interface Dataset {
@@ -317,27 +331,40 @@ function utcDay(year: number, month: number, day: number): number | null {
  * Janjanbureh: on the campaign form it is one of eight Local Government
  * Areas, and on the polling-day forms it is the whole of Central River,
  * named after its administrative capital. So the file has to say so
- * itself, and three things can:
+ * itself, and four things can:
  *
  *   - a report filed from Kuntaur, which only the eight-area list offers;
  *   - the form's own list of areas, which a question split into a column
  *     per area prints in its headers - seven of them, Kuntaur missing;
  *   - a Kuntaur constituency filed under Janjanbureh, which can only
- *     happen where Janjanbureh means the region.
+ *     happen where Janjanbureh means the region;
+ *   - the area question's own wording. "A.2 Local Government Area (LGA)"
+ *     names the eight-area division in so many words, and it is the
+ *     campaign form's question; the forms that ask for the region do not
+ *     name either division in the header.
  *
- * Eight is the answer when nothing says otherwise. The two errors are not
- * equal: reading an eight-area file as seven would report a deployment
- * that never reached Kuntaur as complete coverage, and a coverage figure
- * that overstates itself is the one mistake this tool must not make. The
- * header offers the analyst the switch for the file that says nothing
- * either way.
+ * Seven is the answer when nothing says otherwise. This was eight, on the
+ * grounds that reading an eight-area file as seven would report a
+ * deployment that never reached Kuntaur as complete coverage - but the
+ * collation form asks for the "collation centre area", has no
+ * constituency question and no column split by area, so nothing in it
+ * says either way, and read as eight it counted the mission's seven
+ * regions against eight and called them Local Government Areas on every
+ * page. The risk that argued for eight is narrower than it looked: a
+ * report from Kuntaur settles it by itself, and a form that means the
+ * eight says so in the question, as the campaign form does. What is left
+ * is an eight-area file that names nothing and never reached Kuntaur,
+ * and the header has the switch for it.
  */
 export function divisionOf(
   questions: Question[],
   rowLga: (LgaCode | null)[],
   rowConstituency: (string | null)[],
+  /** The area question's own header, where the file has one. */
+  areaHeader?: string,
 ): Division {
   if (rowLga.includes('KUN')) return 'lga';
+  if (areaHeader && /local government area|lga/i.test(areaHeader)) return 'lga';
 
   for (const q of questions) {
     const labels = q.columnLabels;
@@ -356,7 +383,7 @@ export function divisionOf(
     if (rowLga[i] === CENTRAL_RIVER_UNIT && c && kuntaur.has(c)) return 'region';
   }
 
-  return 'lga';
+  return 'region';
 }
 
 export function buildDataset(
@@ -495,7 +522,14 @@ export function buildDataset(
     }
     return null;
   });
-  const division = divisionOverride ?? divisionOf(questions, rowLga, rowConstituency);
+  const division =
+    divisionOverride ??
+    divisionOf(
+      questions,
+      rowLga,
+      rowConstituency,
+      areaColumn === null ? undefined : headers[areaColumn],
+    );
   const areas = areaUnits(division);
   // Folded on the way in, so everything downstream counts the areas the
   // file itself reports against.
@@ -1148,6 +1182,9 @@ export function analyse(dataset: Dataset, question: Question, rowFilter?: boolea
     breakdown.numeric = {
       n: numbers.length,
       sum: numbers.reduce((a, b) => a + b, 0),
+      // The largest single answer, which is how a mean says whether it
+      // is a mean of anything. See `countAverage`.
+      highest: Math.max(...numbers),
       // The same bands the chart is drawn from, so the written sentence and
       // the chart beside it cannot disagree.
       bins: breakdown.total.filter((c) => !NON_ANSWERS.has(c.label)),
@@ -1248,6 +1285,99 @@ export function isWordCloud(
   rowFilter?: boolean[],
 ): boolean {
   return question.kind === 'text' && isProse(textValues(dataset, question, rowFilter));
+}
+
+/** A count question's average and its total, over the reports that answered. */
+export interface CountAverage {
+  mean: number;
+  total: number;
+  n: number;
+  /** The largest single answer, and whether it is most of the total. */
+  highest: number;
+  outlier: boolean;
+}
+
+/**
+ * The average of a count question, and what it is an average of.
+ *
+ * "E.3 How many citizen observers are present" charted as a
+ * composition says what share of stations had none and what share had
+ * four or more, and a briefing's next question is the one figure the
+ * page did not carry: how many there were on average. It is one report
+ * one vote, like every other mean here, and the total is beside it
+ * because a mean of 2.4 over eight reports and the same mean over
+ * eighty are not the same evidence.
+ *
+ * Only for a question that asks how many of something there are. A
+ * number can be an identifier - a station's own number is numeric and
+ * averaging it is nonsense - so the wording has to name a count, and a
+ * question the tool has already worked out as a share of something
+ * else keeps that figure rather than gaining a second one.
+ */
+const COUNTS_THINGS = /how many|number of/i;
+
+export function countAverage(question: Question, breakdown: Breakdown): CountAverage | null {
+  if (question.kind !== 'numeric') return null;
+  if (isPercentageQuestion(question) || breakdown.percent) return null;
+  if (!COUNTS_THINGS.test(question.label)) return null;
+  const n = breakdown.numeric;
+  if (!n || n.n === 0) return null;
+  /*
+   * And whether one report wrote most of the total.
+   *
+   * The closing form's E.3 was answered 0, 1, 2, 3, 4 and 678: a mean
+   * of 86.9 citizen observers per polling station, which is a figure a
+   * mission would repeat in public and which no station in the file
+   * saw. The mean is still the figure that was asked for, so it stands
+   * and the answer that set it is printed beside it.
+   */
+  return {
+    mean: n.sum / n.n,
+    total: n.sum,
+    n: n.n,
+    highest: n.highest,
+    outlier: n.n > 1 && n.highest * 2 > n.sum,
+  };
+}
+
+/**
+ * How many reports ticked something in a block, and how many ticked nothing.
+ *
+ * A tick box per party says what share of stations each party's agent
+ * was at, and never says what share had an agent at all - which for
+ * "E.2 Polling agents present" is the finding: a station nobody was
+ * watching. Read off the ticks rather than off the chart, because the
+ * chart's rows overlap and cannot be added up.
+ *
+ * Not for a follow-up block. "D.4.1 If Yes, please specify who" is put
+ * only to the reports that answered Yes to D.4, so a report that ticked
+ * nothing in it is a report that was never asked, and counting those as
+ * "none" would say nobody interfered where nobody was asked.
+ */
+export interface BlockPresence {
+  any: number;
+  none: number;
+  reports: number;
+}
+
+export function blockPresence(
+  dataset: Dataset,
+  question: Question,
+  rowFilter?: boolean[],
+): BlockPresence | null {
+  if (question.kind !== 'multi') return null;
+  const cut = question.code.lastIndexOf('.');
+  if (cut > 1 && dataset.questions.some((q) => q !== question && q.code === question.code.slice(0, cut))) {
+    return null;
+  }
+  let any = 0;
+  let reports = 0;
+  dataset.table.rows.forEach((row, i) => {
+    if (rowFilter && !rowFilter[i]) return;
+    reports += 1;
+    if (answersFor(question, row).length > 0) any += 1;
+  });
+  return reports > 0 ? { any, none: reports - any, reports } : null;
 }
 
 /**
@@ -1422,22 +1552,40 @@ export function bandsFor(values: number[], target = 6, unit = ''): Bands {
    * the station with nine is still in the exported table.
    *
    * Only for a count of things in a polling station, which is what the
-   * band the tail starts at says: whole numbers, and the fifth of them
-   * no higher than `COUNT_MAX`. Six distinct voter-list totals are six
-   * sizes of station rather than a quantity to gather a tail from, and
-   * "3,300 or more" said about one report is not a band. It is the cut
-   * that has to be small and not the largest answer, because the
-   * largest answer is exactly what the tail is for: one station
+   * band the tail starts at says: whole numbers, no unit, and the fifth
+   * of them no higher than `COUNT_MAX`. Six distinct voter-list totals
+   * are six sizes of station rather than a quantity to gather a tail
+   * from, and "3,300 or more" said about one report is not a band. It
+   * is the cut that has to be small and not the largest answer, because
+   * the largest answer is exactly what the tail is for: one station
    * reported 678 citizen observers, and testing the maximum let that
    * one number cost the question its page.
+   *
+   * How many distinct answers there are is not a test either, for the
+   * same reason, and it used to be one: at most eight. The opening
+   * form's E.3 was answered 0, 1, 2, 3, 4, 5, 6, 9 and 20 - nine
+   * answers, every one of them a handful of people standing in a
+   * polling station - so the tail was refused and the question was
+   * drawn as "0 to 4", "5 to 9", "20 to 24", which is the one shape
+   * these bands are not for.
+   *
+   * What that cap was reaching for is that a tail has to be a tail. A
+   * hundred reports answered 0 to 99 are a spread, and gathered this
+   * way they would be four answers of one report and "4 or more"
+   * holding the other ninety-six, which is not a composition of
+   * anything. So the test is the share the tail takes - at most half -
+   * and the unit, because a band that carries one is a measurement and
+   * "5% or more" is not a count of anything.
    */
+  const cut = distinct[4]!;
+  const tailShare = values.filter((v) => v >= cut).length;
   const countable =
-    distinct.length <= 8 &&
+    unit === '' &&
     distinct.every((v) => Number.isInteger(v) && v >= 0) &&
-    distinct[4]! <= COUNT_MAX;
+    cut <= COUNT_MAX &&
+    tailShare * 2 <= values.length;
   if (countable) {
     const head = distinct.slice(0, 4);
-    const cut = distinct[4]!;
     const tail = `${label(cut)} or more`;
     return {
       labels: [...head.map(label), tail],
@@ -2526,7 +2674,35 @@ export function stationQuestion(dataset: Dataset): Question | null {
         STATION_WORDS.test(q.label) &&
         what.test(q.label),
     );
-  return named(/\bname\b/i) ?? named(/\b(number|code)\b/i) ?? null;
+  /*
+   * And its location, which is what the collation form calls it.
+   *
+   * "B.2 Collation centre location" is the only thing that form says
+   * about where a report came from, so without it the table under
+   * section G named the area and nothing else - two rows reading
+   * "Banjul" and "Janjanbureh", which is a list of regions rather than
+   * of the centres the mission went to.
+   */
+  return named(/\bname\b/i) ?? named(/\b(number|code)\b/i) ?? named(/\blocation\b/i) ?? null;
+}
+
+/**
+ * That question as a column heading: "Polling station", "Collation centre".
+ *
+ * The place's own word, taken from the form's own wording, because a
+ * table of collation centres headed "Polling station" names a thing the
+ * form never asked about. Anything that will not shorten to a heading
+ * keeps the generic word.
+ */
+export function placeHead(question: Question | null): string {
+  if (!question) return 'Place';
+  const word = question.label
+    .replace(/\b(name|location|number|code)\b/gi, '')
+    .replace(/[.:?]\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (word.length === 0 || word.length > 18) return 'Place';
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 /**
@@ -2690,6 +2866,22 @@ export function countsBy(
   rowFilter?: boolean[],
 ): ShareGroup[] {
   const per = new Map<string, Map<string, number>>();
+  /*
+   * A number is counted in its band here too.
+   *
+   * Tallied as it was written, "678" is not one of the labels this page
+   * draws and fell out of the column altogether: the closing form's
+   * station-type panel said no station had four or more citizen
+   * observers while the national column beside it said three did. Every
+   * other breakdown of a numeric question is banded - `analyse` bands
+   * the areas and the parties - and this is the one that was not.
+   */
+  const bands = bandingFor(dataset, question, rowFilter);
+  const band = (a: string): string => {
+    if (!bands) return a;
+    const n = Number(a);
+    return Number.isFinite(n) && a.trim() !== '' ? bands.of(n) : a;
+  };
   dataset.table.rows.forEach((row, i) => {
     if (rowFilter && !rowFilter[i]) return;
     const key = answersFor(by, row)[0];
@@ -2697,7 +2889,7 @@ export function countsBy(
     const answers = answersFor(question, row);
     if (answers.length === 0) return;
     const m = per.get(key) ?? new Map<string, number>();
-    for (const a of answers) m.set(a, (m.get(a) ?? 0) + 1);
+    for (const a of answers) m.set(band(a), (m.get(band(a)) ?? 0) + 1);
     per.set(key, m);
   });
 

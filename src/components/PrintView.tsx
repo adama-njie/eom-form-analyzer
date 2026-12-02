@@ -254,7 +254,7 @@ function PrintQuestion({
           <span className="qcode">{q.code}</span> {q.label}
         </h3>
         <PercentPanel p={b.percent} division={dataset.division} />
-        <p className="muted small">{describe(q, b, dataset.geo)}</p>
+        <p className="muted small">{describe(q, b, dataset, filter)}</p>
       </article>
     );
   }
@@ -274,7 +274,7 @@ function PrintQuestion({
       ) : (
         <BarList counts={shown} judged={judged} scale={q.scale} />
       )}
-      <p className="muted small">{describe(q, b, dataset.geo)}</p>
+      <p className="muted small">{describe(q, b, dataset, filter)}</p>
       {(q.kind === 'binary' || q.kind === 'ordinal') && areas.length > 1 && (
         <StackedByArea
           scale={q.scale}

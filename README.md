@@ -316,6 +316,14 @@ where it was drawn as a row of clipped stumps. A dozen towns are named smaller a
 landmarks, because the country was otherwise drawn with nothing inside it and a reader who
 does not know The Gambia had only the eight area names to go by.
 
+The shaded maps name them too, off the same list and for the same reason, in white with
+the dark halo every label on those maps wears: the fill underneath runs from almost white
+to the full accent, and one grey would disappear at one end of that ramp or the other. A
+name goes beside its dot, or under it, or over it, and the town is dropped where none of
+those is clear - including where the dot itself would land on a label, which moving the
+name cannot help, as Soma stands under the "o" of "Mansa Konko". Three or four survive on
+a national map, which is three or four more landmarks than a reader had before.
+
 Circles that would overlap are pushed off one another: Jeshwang and Serekunda West are 700
 metres apart, and a circle moved a kilometre off its own point is worth more than two that
 cannot be read. They are held inside their own panel while that happens, or the pushing
@@ -476,8 +484,35 @@ The same page holds five answers at most, six colours stacked in a column being 
 rather than a chart. "E.3 How many citizen observers are present" was answered 0, 1, 2, 3,
 4 and 9 on eleven reports, so one station with nine cost the question its page. The tail is
 gathered into "4 or more" instead, for a count of things in a polling station - whole
-numbers, none above twenty. Six distinct voter-list totals are six sizes of station, and
-"3,300 or more" said about one report is not a band.
+numbers, and the band the tail starts at no higher than twenty. Six distinct voter-list
+totals are six sizes of station, and "3,300 or more" said about one report is not a band.
+
+How many distinct answers there are is not a test, and for a while it was one: at most
+eight. The opening form's E.3 was answered 0, 1, 2, 3, 4, 5, 6, 9 and 20 - nine answers,
+every one of them a handful of people standing in a polling station - and the question
+lost its page to the count. What the cap was reaching for is that a tail has to be a
+tail, so the test is the share the tail takes: at most half the answers. A hundred
+reports answered 0 to 99 would otherwise come out as four bands of one report and a fifth
+holding ninety-six, which is a composition of nothing.
+
+**The figures a chart cannot carry go in a strip under the question.** Two of them, in the
+panel grey, above the chart on the question's page and on its shares page.
+
+A tick box per party says what share of stations each party's agent was at, and the rows
+overlap, so the chart cannot be added up to say the thing a briefing reads it for: how
+many stations had an agent of any party in the room. "E.2 Polling agents present" now
+carries "At least one of these" and "None of these" as counts of the reports. Not on a
+follow-up block - "D.4.1 If Yes, please specify who" is put only to the reports that
+answered Yes, so a report that ticked nothing there was never asked, and counting it as
+"none" would say nobody interfered where nobody was asked.
+
+A count carries its mean and its total, which is the national average a mission asks for
+and which the composition does not give. Where one report wrote more than half the total
+the answer behind it is printed beside the mean: the closing form's E.3 was answered 0, 1,
+2, 3, 4 and 678, and "a mean of 86.9 citizen observers per polling station" is true of
+nowhere and is exactly the kind of figure that gets repeated in public. The mean is what
+was asked for, so it stands, with "Highest answer 678" next to it. The dashboard and the
+Word report say the same things in their own words.
 
 **A count the form asks for as part of another count is that share.** "E.1.1 How many of
 the polling staff are female" is not a tally of its own: every woman it counts is one of
@@ -629,18 +664,23 @@ which is Janjanbureh. Counted against eight, a deployment that reached every reg
 "7 of 8 areas" and the map hatched Kuntaur - and hatching, on these maps, means nobody
 observed there, which was not true.
 
-The name cannot settle it, because both divisions call the place Janjanbureh: on one form
-it is half of Central River and on the other it is all of it. So the file has to say so
-itself, and three things can. A report filed from Kuntaur, which only the eight-area list
-offers. The form's own list of areas, which a question split into a column per area prints
-in its headers - "B.2 Polling station constituency - Kanifing" and six more, Kuntaur
-absent. Or a Kuntaur constituency filed under Janjanbureh, which can only happen where
-Janjanbureh means the region.
+The name of the area cannot settle it, because both divisions call the place
+Janjanbureh: on one form it is half of Central River and on the other it is all of it. So
+the file has to say so itself, and four things can. The area question's own wording -
+"A.2 Local Government Area (LGA)" is the campaign form saying which division it means. A
+report filed from Kuntaur, which only the eight-area list offers. The form's own list of
+areas, which a question split into a column per area prints in its headers - "B.2 Polling
+station constituency - Kanifing" and six more, Kuntaur absent. Or a Kuntaur constituency
+filed under Janjanbureh, which can only happen where Janjanbureh means the region.
 
-Eight is the answer when nothing says otherwise, and the header has a switch for the file
-that says nothing either way. The two errors are not equal: reading an eight-area file as
-seven would report a deployment that never reached Kuntaur as complete coverage, and a
-coverage figure that overstates itself is the one mistake this tool must not make.
+Seven is the answer when nothing says otherwise, and the header has a switch for the file
+that says nothing either way. It was eight, on the argument that reading an eight-area
+file as seven would report a deployment that never reached Kuntaur as complete coverage.
+The collation form is what changed it: it asks for no constituency, asks its areas in a
+single column and was filed from no Kuntaur centre, so none of the three tests fired and
+forty pages said "LGA" about a form that says region. Three of the four forms ask for the
+region; the one that asks for the Local Government Area says so in the question, which is
+read first now, so the default is only reached by a file that names neither.
 
 In region mode Central River is drawn as one shape with both its LGAs' electorates behind
 it, labelled "Janjanbureh (Central River)" on the map, because that shape is twice the

@@ -31,6 +31,11 @@ import {
   stationsObserved,
   teamQuestion,
   teamReports,
+  blockPresence,
+  countAverage,
+  countLabel,
+  placeHead,
+  stationQuestion,
   textValues,
   writtenAnswers,
   type WrittenAnswer,
@@ -48,7 +53,17 @@ import {
 import { CAMPAIGN_START_LABEL, updatedStamp } from './period';
 import { wordCloudPng } from './chartImage';
 import { wordFrequencies, type WordCount } from './text';
-import { CONTENT, PAD, SLIDE, columns, fitText, linesNeeded, place, wrapText } from './layout';
+import {
+  CONTENT,
+  PAD,
+  SLIDE,
+  columns,
+  fitText,
+  fitsAt,
+  linesNeeded,
+  place,
+  wrapText,
+} from './layout';
 import {
   ACCENT,
   ACCENT_DEEP,
@@ -1017,6 +1032,8 @@ interface Planned {
   /** The answers as shares - nationally, by station type, by area. */
   shares: Shares | null;
   full: boolean;
+  /** The period filter this deck was built under, where there is one. */
+  filter?: boolean[];
 }
 
 /** See `needsCountsPage`, which the export dialogue counts from. */
@@ -1049,7 +1066,7 @@ function plan(dataset: Dataset, q: Question, filter: boolean[] | undefined): Pla
     if (teams.length === 0) return null;
     const first = teamQuestion(dataset);
     if (first && first.columns[0] !== q.columns[0]) return null;
-    return { q, b, counts: [], parties: [], areas: [], teams, shares: null, full: true };
+    return { q, b, counts: [], parties: [], areas: [], teams, shares: null, full: true, filter };
   }
   // The constituency question is a list of places: it is charted, in
   // geographic order, not turned into a cloud of place names.
@@ -1064,14 +1081,14 @@ function plan(dataset: Dataset, q: Question, filter: boolean[] | undefined): Pla
   if (listsAnswers(dataset, q, filter)) {
     const written = writtenAnswers(dataset, q, filter);
     if (written.length === 0) return null;
-    return { q, b, counts: [], parties: [], areas: [], written, shares: null, full: true };
+    return { q, b, counts: [], parties: [], areas: [], written, shares: null, full: true, filter };
   }
   if (q.kind === 'text' && !isConstituencyQuestion(dataset, q)) {
     // Clouds are drawn on a canvas, so a Node build has none to draw on.
     if (typeof document === 'undefined') return null;
     const words = wordFrequencies(textValues(dataset, q, filter));
     if (words.length === 0) return null;
-    return { q, b, counts: [], parties: [], areas: [], words, shares: null, full: true };
+    return { q, b, counts: [], parties: [], areas: [], words, shares: null, full: true, filter };
   }
   if (b.total.length === 0) return null;
   const { parties, areas } = slideBreakdown(q, b);
@@ -1083,6 +1100,7 @@ function plan(dataset: Dataset, q: Question, filter: boolean[] | undefined): Pla
     areas,
     shares: sharesAcross(dataset, q, filter, b),
     full: needsOwnSlide(q, b),
+    filter,
   };
 }
 
@@ -1169,7 +1187,7 @@ function addQuestionSlides(
      */
     for (const p of drawn) {
       const sharesFirst = !countsNeeded(dataset, p);
-      if (sharesFirst) addSharesSlide(pptx, p);
+      if (sharesFirst) addSharesSlide(pptx, dataset, p);
       if (canDrawMaps) {
         const kind = mapKindFor(dataset, p.q, p.b);
         if (kind === 'area') {
@@ -1192,7 +1210,7 @@ function addQuestionSlides(
         }
         else if (kind === 'pie') addPieMapSlide(pptx, dataset, p);
       }
-      if (!sharesFirst) addSharesSlide(pptx, p);
+      if (!sharesFirst) addSharesSlide(pptx, dataset, p);
       // The table of the stations behind the map, which needs no canvas
       // and so is drawn whether or not the maps are.
       if (isRatingQuestion(p.q)) {
@@ -1290,7 +1308,9 @@ function addStationTableSlide(
     columns.push({ head: 'Constituency', of: (r) => r.constituency, w: 3.6 });
   }
   if (reports.some((r) => r.station)) {
-    columns.push({ head: 'Polling station', of: (r) => r.station, w: 3.6 });
+    // "Polling station" on the polling-day forms, "Collation centre" on
+    // the collation form, because that is what each of them asks for.
+    columns.push({ head: placeHead(stationQuestion(dataset)), of: (r) => r.station, w: 3.6 });
   }
   // A rating is a word or two; "Between 16-30 minutes" is not, and the
   // column it is in should not wrap every row of the table.
@@ -1610,6 +1630,111 @@ function addCampaignDaySlide(
 }
 
 /**
+ * The figures a chart cannot carry, in a strip under the question.
+ *
+ * Two things the mission asked for that no chart on these pages says.
+ * A tick box per party says what share of stations each party's agent
+ * was at and never says what share had one at all - which for "E.2
+ * Polling agents present" is the finding, because a station nobody was
+ * watching is the thing a briefing is read for. And a count charted as
+ * a composition says what share of stations had none and what share
+ * had four or more, but not how many there were on average.
+ *
+ * A strip rather than a line of prose under the heading: these are
+ * figures, and the page they sit on is read at the back of a room. It
+ * takes its half-inch from the chart, which is cheaper than the corner
+ * of a slide that a two-line heading would reach into.
+ */
+const STRIP_ROW = 0.46;
+
+/** One row where the figures fit side by side, and one each where they do not. */
+function stripLayout(
+  figures: [string, string][],
+  w: number,
+): { perRow: number; height: number } {
+  const fits = (perRow: number) =>
+    figures.every(([caption, value]) =>
+      fitsAt(`${caption}  ${value}`, w / perRow - 0.36, 1, TYPE.figureLabel),
+    );
+  // Side by side where they fit, which on a full slide they do. Half a
+  // slide holds "None of these  1 of 8 (13%)" and not two of them, and a
+  // figure wrapped onto a second line reads as two figures.
+  const perRow = fits(figures.length) ? figures.length : 1;
+  return { perRow, height: STRIP_ROW * Math.ceil(figures.length / perRow) };
+}
+
+export function stripHeight(figures: [string, string][], w: number): number {
+  return figures.length === 0 ? 0 : stripLayout(figures, w).height + 0.12;
+}
+
+export function questionFigures(
+  dataset: Dataset,
+  q: Question,
+  b: ReturnType<typeof analyse>,
+  filter: boolean[] | undefined,
+): [string, string][] {
+  const out: [string, string][] = [];
+
+  const presence = blockPresence(dataset, q, filter);
+  if (presence) {
+    const share = (n: number) => `${n} of ${presence.reports} (${Math.round((n / presence.reports) * 100)}%)`;
+    out.push(['At least one of these', share(presence.any)]);
+    out.push(['None of these', share(presence.none)]);
+  }
+
+  const avg = countAverage(q, b);
+  if (avg) {
+    out.push(['Mean per report', countLabel(avg.mean)]);
+    // The answer that set the mean, where one report wrote most of the
+    // total: a mean of 86.9 citizen observers off a station that saw 678
+    // is true of nowhere, and unexplained it is the figure this tool
+    // exists not to print.
+    if (avg.outlier) out.push(['Highest answer', avg.highest.toLocaleString('en-GB')]);
+    out.push(['Total counted', avg.total.toLocaleString('en-GB')]);
+  }
+
+  return out;
+}
+
+function drawFigureStrip(
+  pptx: PptxGenJS,
+  slide: PptxGenJS.Slide,
+  figures: [string, string][],
+  box: { x: number; y: number; w: number },
+): void {
+  if (figures.length === 0) return;
+  const { perRow, height } = stripLayout(figures, box.w);
+  slide.addShape(pptx.ShapeType.rect, {
+    ...place({ ...box, h: height }, 'figure strip'),
+    fill: { color: PANEL },
+    line: { color: PANEL },
+  });
+  const w = box.w / perRow;
+  figures.forEach(([caption, value], i) => {
+    slide.addText(
+      [
+        { text: `${caption}  `, options: { color: MUTED } },
+        { text: value, options: { color: INK, bold: true } },
+      ],
+      {
+        ...place(
+          {
+            x: box.x + (i % perRow) * w + 0.18,
+            y: box.y + Math.floor(i / perRow) * STRIP_ROW + 0.03,
+            w: w - 0.3,
+            h: STRIP_ROW - 0.06,
+          },
+          `figure ${i}`,
+        ),
+        fontSize: TYPE.figureLabel,
+        fontFace: FONT,
+        valign: 'middle',
+      },
+    );
+  });
+}
+
+/**
  * A whole section of questions asked the same way, on one page.
  *
  * One row per question, each row a full-width 100% stacked bar, so the
@@ -1674,7 +1799,7 @@ function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
  * a count cannot be compared between an area holding eighty reports and
  * one holding nine. Every column carries the reports behind it.
  */
-function addSharesSlide(pptx: PptxGenJS, planned: Planned): void {
+function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): void {
   const { q, shares } = planned;
   if (!shares) return;
 
@@ -1682,7 +1807,12 @@ function addSharesSlide(pptx: PptxGenJS, planned: Planned): void {
   // No line explaining the page - it is the same page for every
   // question - except where a column is not made of reports, which is
   // the unit and not a sentence about the chart. See `Shares.unit`.
-  const top = heading(s, `${q.code} ${q.label}`.trim(), shares.unit);
+  const headTop = heading(s, `${q.code} ${q.label}`.trim(), shares.unit);
+  // And the mean, where the question counts something: the composition
+  // says what share of stations had none, not how many there were.
+  const figures = questionFigures(dataset, q, planned.b, planned.filter);
+  drawFigureStrip(pptx, s, figures, { x: PAD.x, y: headTop, w: CONTENT.w });
+  const top = headTop + stripHeight(figures, CONTENT.w);
   const colours = fillsFor(
     shares.answers.map((label) => ({ label })),
     { judged: JUDGED.test(q.label), scale: chartScale(q, planned.b.total), perMark: true },
@@ -2132,7 +2262,11 @@ function drawQuestion(
     align: 'center', valign: 'top',
   });
 
-  const top = PAD.top + titleH + 0.06;
+  let top = PAD.top + titleH + 0.06;
+  // The figures no chart on this page carries. See `questionFigures`.
+  const figures = questionFigures(dataset, q, b, planned.filter);
+  drawFigureStrip(pptx, slide, figures, { x: col.x, y: top, w: col.w });
+  top += stripHeight(figures, col.w);
   const height = PAD.bottom - top;
 
   // Prose gets a word cloud and the whole space. There is nothing to tally.

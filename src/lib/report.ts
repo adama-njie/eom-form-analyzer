@@ -401,7 +401,7 @@ export async function buildReport(
       if (b.total.length === 0) continue;
 
       children.push(h(`${q.code} ${q.label}`.trim(), HeadingLevel.HEADING_3));
-      children.push(body(describe(q, b, dataset.geo)));
+      children.push(body(describe(q, b, dataset, filter)));
 
       /*
        * A question the tool does not chart is listed as it was written,

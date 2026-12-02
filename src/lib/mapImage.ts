@@ -258,6 +258,16 @@ export function mapPng(
    * the place by a line.
    */
   const overflow: { name: string; value: string; cx: number; cy: number }[] = [];
+  /**
+   * Everything already drawn inside the country, for the towns to avoid.
+   *
+   * A box rather than a circle. Measured as a circle on the half-width,
+   * "Mansa Konko" kept a town clear for sixty pixels above and below
+   * it, which is half the height of the country: Farafenni and Soma
+   * were dropped for standing on the same latitude as a name they were
+   * nowhere near.
+   */
+  const spots: { cx: number; cy: number; halfW: number; halfH: number }[] = [];
 
   for (const { key, label: mapLabel, shape } of shapes) {
     const r = byPlace.get(key);
@@ -276,6 +286,18 @@ export function mapPng(
 
     label(ctx, name, cx, cy - lead, size);
     label(ctx, value, cx, cy + lead, size);
+    spots.push({
+      cx,
+      cy: cy - lead,
+      halfW: ctx.measureText(name).width / 2,
+      halfH: size * 0.6,
+    });
+    spots.push({
+      cx,
+      cy: cy + lead,
+      halfW: ctx.measureText(value).width / 2,
+      halfH: size * 0.6,
+    });
   }
 
   /*
@@ -310,8 +332,88 @@ export function mapPng(
 
       ctx.fillStyle = '#252423';
       ctx.fillText(o.text, x, ty);
+      // The point the line leaves from is as spoken for as a label is:
+      // the town beside it has nowhere to go that is not across the line.
+      spots.push({ cx: o.cx, cy: o.cy, halfW: size, halfH: size });
     }
   }
+
+  /*
+   * A handful of towns, as landmarks - the same list as the bubble map's,
+   * drawn the same way.
+   *
+   * A shaded map is the country with eight words written in it, so a
+   * reader who does not know The Gambia had nothing to place an area by
+   * but those eight; the bubble map in the same deck names its towns, and
+   * the two are read one after the other. Smaller than the area names,
+   * and dropped rather than drawn over anything: a landmark that
+   * obscures the figure beside it is worse than no landmark. Not a town
+   * its own area is already named after - every LGA is named for its
+   * capital, so half the list would be written twice.
+   *
+   * White with the same dark halo the area names carry, rather than the
+   * bubble map's grey: the fill underneath runs from almost white to the
+   * full accent, and one grey would disappear at one end of that ramp or
+   * the other.
+   */
+  const townSize = size * 0.62;
+  const dot = townSize * 0.18;
+  const named = new Set(shapes.map((sh) => sh.key.toLowerCase()));
+  ctx.font = `${townSize}px Arial, "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  for (const town of TOWNS.filter((t) => !named.has(t.name.toLowerCase()))) {
+    const [tx, ty] = projector.project(town.lon, town.lat);
+    if (tx < 0 || ty < 0 || ty > projector.height) continue;
+    const w = ctx.measureText(town.name).width;
+    const gap = dot * 2.2;
+    // The dot cannot move, so a dot that lands on a label is a town
+    // this map does not have room for: "Soma" written clear of "Mansa
+    // Konko" still had its marker sitting in the middle of the word.
+    const onLabel = spots.some(
+      (sp) =>
+        Math.abs(sp.cx - tx) < sp.halfW + dot * 2 && Math.abs(sp.cy - ty) < sp.halfH + dot * 2,
+    );
+    if (onLabel) continue;
+    // Beside the dot, or under it, or over it. Farafenni and Soma both
+    // stand where an area name is written across the middle of the
+    // country, and a town dropped for want of an inch of paper beside
+    // it is a landmark the map could have had.
+    const at = [
+      [tx + gap, ty],
+      [tx - gap - w, ty],
+      [tx - w / 2, ty + townSize * 1.2],
+      [tx - w / 2, ty - townSize * 1.2],
+    ].find(([x, y]) => {
+      if (x! < 0 || x! + w > width || y! < townSize || y! > projector.height) return false;
+      return !spots.some(
+        (sp) =>
+          Math.abs(sp.cx - (x! + w / 2)) < sp.halfW + w / 2 + townSize * 0.3 &&
+          Math.abs(sp.cy - y!) < sp.halfH + townSize * 0.6,
+      );
+    });
+    if (at === undefined) continue;
+    const [lx, ly] = at as [number, number];
+
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = Math.max(1.5, townSize / 4.5);
+    ctx.strokeText(town.name, lx, ly);
+    ctx.beginPath();
+    ctx.arc(tx, ty, dot, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(1.5, townSize / 5);
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(town.name, lx, ly);
+    ctx.beginPath();
+    ctx.arc(tx, ty, dot, 0, Math.PI * 2);
+    ctx.fill();
+
+    spots.push({ cx: lx + w / 2, cy: ly, halfW: w / 2, halfH: townSize * 0.6 });
+    // The dot itself is something for the next town to avoid too.
+    spots.push({ cx: tx, cy: ty, halfW: dot * 2, halfH: dot * 2 });
+  }
+  ctx.textAlign = 'center';
 
   const url = canvas.toDataURL('image/png');
   const binary = atob(url.slice(url.indexOf(',') + 1));

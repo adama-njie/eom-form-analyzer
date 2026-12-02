@@ -96,7 +96,7 @@ describe('the order of the deck', () => {
     // The map of where the reports came from belongs to the question that
     // asks where they came from, so it follows B.1 rather than opening the
     // deck ahead of section A.
-    expect(at(texts, 'Reports by Local Government Area')).toBe(
+    expect(at(texts, 'Reports by region')).toBe(
       at(texts, 'B.1 Polling station administrative area') + 1,
     );
     expect(at(texts, 'A.0 Team type')).toBeLessThan(at(texts, 'C.3 Did you observe'));
