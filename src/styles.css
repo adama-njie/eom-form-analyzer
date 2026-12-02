@@ -273,15 +273,17 @@ table.scroll { display: block; max-height: 460px; overflow: auto; }
   stroke-linejoin: round;
 }
 .map-figure { font-weight: 600; }
-/* A town is a landmark, not a figure: the same white and the same halo,
-   a size down and a weight down. */
+/* A town is a landmark, not a figure: a size down, a weight down, and
+   dark on a white halo rather than the other way round - a town's name
+   often falls off the edge of the country onto the paper, where white
+   on white is nothing at all. */
 .map-town {
-  fill: #fff;
+  fill: #252423;
   font-weight: 500;
   pointer-events: none;
   paint-order: stroke;
-  stroke: rgb(0 0 0 / 34%);
-  stroke-width: 1.8px;
+  stroke: rgb(255 255 255 / 85%);
+  stroke-width: 2.4px;
   stroke-linejoin: round;
 }
 .map-legend {

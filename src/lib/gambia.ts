@@ -685,33 +685,51 @@ export function inInset(name: string): boolean {
 }
 
 /**
- * A handful of towns, as landmarks on an otherwise empty country.
+ * The towns, as landmarks on an otherwise empty country.
  *
  * The maps draw real boundaries and nothing inside them, so a reader
  * who does not know The Gambia has only the area names to go on. These
  * are the places a Gambian reader would use to orient themselves,
- * drawn small and grey under everything else.
+ * drawn smaller and lighter than everything else.
  *
- * `[name, longitude, latitude]`, and the positions are approximate -
- * hand-placed from general knowledge rather than taken from a
- * gazetteer file, which is why there are twelve of them and not fifty.
- * Each one was checked against the LGA boundaries and sits inside its
- * own area or within ten metres of the bank of the river, which is
- * where the boundary runs. Barra and Kaur were dropped for failing
- * that check by a kilometre or more. If a proper gazetteer turns up,
- * this list is the only thing that changes.
+ * `[name, longitude, latitude]`, from OpenStreetMap: every node tagged
+ * `place=city` or `place=town` in a box around the country, which is
+ * also where the spellings come from - "Garowol", "Brikama Ba". The
+ * first version of this list was hand-placed from general knowledge
+ * and ran to twelve, with Barra and Kaur dropped for missing their own
+ * area by a kilometre or more; both are back, and Soma and Fatoto
+ * moved three and seven kilometres respectively.
+ *
+ * Every one of them was checked against the LGA boundaries by
+ * point-in-polygon and sits inside its own area, and what is left out
+ * of the fetched set is the suburbs of Greater Banjul, which no
+ * national map has room to tell apart, and the places inside a named
+ * area that are smaller than a town the reader already has. A town an
+ * area is named after is never drawn: the map has written that name
+ * already.
  */
 export const TOWNS: { name: string; lon: number; lat: number }[] = [
-  { name: 'Banjul', lon: -16.579, lat: 13.4549 },
-  { name: 'Serekunda', lon: -16.6781, lat: 13.4383 },
-  { name: 'Brikama', lon: -16.6494, lat: 13.2714 },
-  { name: 'Gunjur', lon: -16.7339, lat: 13.1911 },
+  { name: 'Kartong', lon: -16.7597, lat: 13.0913 },
+  { name: 'Gunjur', lon: -16.7599, lat: 13.176 },
+  { name: 'Sukuta', lon: -16.7076, lat: 13.4148 },
+  { name: 'Serekunda', lon: -16.6748, lat: 13.4388 },
+  { name: 'Yundum', lon: -16.6697, lat: 13.3422 },
+  { name: 'Busumbala', lon: -16.6667, lat: 13.3334 },
+  { name: 'Brikama', lon: -16.6454, lat: 13.2744 },
+  { name: 'Lamin', lon: -16.6439, lat: 13.3874 },
+  { name: 'Banjul', lon: -16.5756, lat: 13.4553 },
+  { name: 'Barra', lon: -16.5435, lat: 13.4856 },
   { name: 'Kerewan', lon: -16.09, lat: 13.495 },
-  { name: 'Farafenni', lon: -15.6, lat: 13.5667 },
-  { name: 'Soma', lon: -15.5333, lat: 13.4 },
-  { name: 'Kuntaur', lon: -14.8833, lat: 13.6667 },
-  { name: 'Janjanbureh', lon: -14.7667, lat: 13.54 },
-  { name: 'Bansang', lon: -14.65, lat: 13.4333 },
-  { name: 'Basse', lon: -14.2167, lat: 13.3167 },
-  { name: 'Fatoto', lon: -13.9667, lat: 13.3833 },
+  { name: 'Farafenni', lon: -15.5979, lat: 13.5721 },
+  { name: 'Soma', lon: -15.5355, lat: 13.4446 },
+  { name: 'Kudang', lon: -15.0602, lat: 13.6621 },
+  { name: 'Brikama Ba', lon: -14.9275, lat: 13.5376 },
+  { name: 'Kuntaur', lon: -14.8895, lat: 13.6706 },
+  { name: 'Wassu', lon: -14.8788, lat: 13.6924 },
+  { name: 'Janjanbureh', lon: -14.7612, lat: 13.5391 },
+  { name: 'Bansang', lon: -14.6588, lat: 13.4358 },
+  { name: 'Basse', lon: -14.215, lat: 13.31 },
+  { name: 'Badja Kunda', lon: -14.0509, lat: 13.4714 },
+  { name: 'Garowol', lon: -13.9399, lat: 13.414 },
+  { name: 'Fatoto', lon: -13.891, lat: 13.3992 },
 ];

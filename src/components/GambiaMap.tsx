@@ -274,7 +274,15 @@ export function GambiaMap({
 
         {towns.map((town) => (
           <g key={`town-${town.name}`} pointerEvents="none">
-            <circle cx={town.x} cy={town.y} r={town.size * 0.18} fill="#fff" />
+            <circle
+              cx={town.x}
+              cy={town.y}
+              r={town.size * 0.18}
+              fill="#252423"
+              stroke="rgb(255 255 255 / 85%)"
+              strokeWidth={town.size * 0.16}
+              paintOrder="stroke"
+            />
             <text
               x={town.at[0]}
               y={town.at[1]}

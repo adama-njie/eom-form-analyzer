@@ -9,6 +9,7 @@ import {
   registeredOf,
   resolveConstituency,
   resolveLga,
+  TOWNS,
 } from './gambia';
 import { makeProjector, pathFor } from './projection';
 
@@ -159,5 +160,46 @@ describe('projection', () => {
       expect(d.startsWith('M')).toBe(true);
       expect(d.endsWith('Z')).toBe(true);
     }
+  });
+});
+
+describe('the towns', () => {
+  /** Point in polygon, on the flat [lon, lat, ...] rings the shapes hold. */
+  function inRing(lon: number, lat: number, ring: number[]): boolean {
+    let inside = false;
+    const n = ring.length / 2;
+    for (let i = 0, j = n - 1; i < n; j = i, i += 1) {
+      const xi = ring[i * 2]!;
+      const yi = ring[i * 2 + 1]!;
+      const xj = ring[j * 2]!;
+      const yj = ring[j * 2 + 1]!;
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  it('all stand inside the country they are drawn on', () => {
+    /*
+     * The list is fetched rather than remembered, and this is the check
+     * that keeps it honest: a landmark a kilometre into Senegal is
+     * worse than no landmark, and the first hand-placed version of this
+     * list had two. Point in polygon against the LGA boundaries, which
+     * is also how the list was cut down from what was fetched.
+     */
+    const outside = TOWNS.filter(
+      (t) => !LGA_SHAPES.some((s) => s.shape.rings.some((r) => inRing(t.lon, t.lat, r))),
+    );
+    expect(outside.map((t) => t.name)).toEqual([]);
+  });
+
+  it('are not written twice, as a town and as the area named after it', () => {
+    // Every LGA is named for its capital, so the map has written half
+    // of these already; the drawing filters them on the name.
+    const areas = new Set(LGAS.map((a) => a.name.toLowerCase()));
+    const drawn = TOWNS.filter((t) => !areas.has(t.name.toLowerCase()));
+    expect(drawn.length).toBeGreaterThanOrEqual(12);
+    expect(drawn.some((t) => t.name === 'Basse Santa Su')).toBe(false);
   });
 });

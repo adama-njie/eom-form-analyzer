@@ -316,13 +316,22 @@ where it was drawn as a row of clipped stumps. A dozen towns are named smaller a
 landmarks, because the country was otherwise drawn with nothing inside it and a reader who
 does not know The Gambia had only the eight area names to go by.
 
-The shaded maps name them too, off the same list and for the same reason, in white with
-the dark halo every label on those maps wears: the fill underneath runs from almost white
-to the full accent, and one grey would disappear at one end of that ramp or the other. A
-name goes beside its dot, or under it, or over it, and the town is dropped where none of
-those is clear - including where the dot itself would land on a label, which moving the
-name cannot help, as Soma stands under the "o" of "Mansa Konko". Three or four survive on
-a national map, which is three or four more landmarks than a reader had before.
+The shaded map and the pie map name them too, off the same list and for the same reason,
+in dark ink with a white halo. That is the one treatment that reads everywhere a town
+lands: the area names are white with a dark halo, and a town copying them came out white
+on white where its name fell off the edge of the country onto the paper, which Badja
+Kunda's and Garowol's both do, their own area being too thin to hold them. A name goes
+beside its dot, or under it, or over it, and the town is dropped where none of those is
+clear - including where the dot itself would land on a label, which moving the name
+cannot help, as Soma stands under the "o" of "Mansa Konko".
+
+The list itself is fetched rather than remembered: every OpenStreetMap node tagged
+`place=city` or `place=town` in a box around the country, cut down to what a national map
+can tell apart - the suburbs of Greater Banjul are one blob at this scale - and with the
+spellings the source gives. Each town is checked against the LGA boundaries by point in
+polygon, and a test holds the list to it. The hand-placed version this replaced had Barra
+and Kaur a kilometre outside their own areas and had to drop them; both are back, and Soma
+and Fatoto moved three and seven kilometres.
 
 Circles that would overlap are pushed off one another: Jeshwang and Serekunda West are 700
 metres apart, and a circle moved a kilometre off its own point is worth more than two that

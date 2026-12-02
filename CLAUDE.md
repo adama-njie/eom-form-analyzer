@@ -127,27 +127,33 @@ geography.
   centroid, so the name stepped up and out of the drawing, where it
   came out as a row of clipped stumps: a name half there reads as a
   fault in the picture.
-  **And a handful of towns are named**, smaller and lighter again -
-  `TOWNS` in `gambia.ts`, approximate and checked against the
-  boundaries, with any town its own area is already named after left
-  off. The country was drawn with nothing inside it, so a reader who
+  **And the towns are named**, smaller and lighter again - `TOWNS` in
+  `gambia.ts`, with any town its own area is already named after left
+  off. The list is fetched rather than remembered: every OpenStreetMap
+  node tagged `place=city` or `place=town` in a box around the country,
+  cut down to what a national map can tell apart, with the spellings
+  the source gives - "Garowol", "Brikama Ba". Each one is checked
+  against the LGA boundaries by point in polygon, and `gambia.test.ts`
+  keeps it that way: the hand-placed version of this list had two towns
+  a kilometre into Senegal, and a landmark in the wrong country is
+  worse than no landmark. The country was drawn with nothing inside it, so a reader who
   does not know The Gambia had only the eight area names to place a
   circle by. A town is dropped rather than drawn over anything: a
   landmark that obscures the data is worse than no landmark.
-  **The shaded maps name them too**, for the same reason and off the
-  same list - `mapPng` and `GambiaMap`, white with the dark halo every
-  label on those maps wears rather than the bubble map's grey, because
-  the fill under a town runs from almost white to the full accent and
-  one grey would disappear at one end of that ramp. The name goes
-  beside the dot, or under it, or over it, and the town is dropped
-  where none of those is clear - including where the dot itself would
-  land on a label, which no amount of moving the name can help: Soma
-  stands under the "o" of "Mansa Konko". The space already taken is
-  measured as a box and not as a circle on the half-width, which kept a
-  town clear for half the height of the country and dropped Farafenni
-  for sharing a latitude with a name it was nowhere near. What survives
-  on a national map is three or four towns, which is three or four more
-  than the eight area names gave a reader.
+  **Every map names them**, off the same list and for the same reason -
+  `drawTowns`, which the shaded map and the pie map both call, and
+  `GambiaMap` on screen. Dark with a white halo, which is the one
+  treatment that reads everywhere a town lands: the area names are
+  white with a dark halo, and a town copying them came out white on
+  white where its name fell off the edge of the country onto the paper,
+  which Badja Kunda's and Garowol's both do. The name goes beside the
+  dot, or under it, or over it, and the town is dropped where none of
+  those is clear - including where the dot itself would land on a
+  label, which no amount of moving the name can help: Soma stands under
+  the "o" of "Mansa Konko". The space already taken is measured as a
+  box and not as a circle on the half-width, which kept a town clear
+  for half the height of the country and dropped Farafenni for sharing
+  a latitude with a name it was nowhere near.
   **Circles are pushed off one another where they overlap.**
   Latrikunda Sabiji, Serekunda, Tallinding Kunjang and Bundungka Kunda
   are inside two kilometres of each other and Jeshwang and Serekunda
