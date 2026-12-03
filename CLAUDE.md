@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 370 tests
+npm test           # vitest, 371 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 326 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 329 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -608,17 +608,28 @@ geography.
   twenty-six, so the campaign deck's "by Party" charts named four of the
   eight parties and "by Local Government Area" four of the eight areas -
   and a reader cannot tell that from a form the other four never
-  answered. Where the pair will not both fit stacked, the page is three
-  columns instead: the question's own chart, then each comparison beside
-  it at the full height of the slide, which is twice the room either of
-  them needs. **The ring gives up the width**, which it can afford - it
-  carries two numbers - and the bars give up some of theirs, which is
-  the price of naming the rows they belong to. **A legend each**, since
-  side by side they are two charts rather than one pair and a key over
-  the left-hand one says nothing about the right-hand one; stacked they
-  still share the top chart's. And `catAxisLabelFrequency` states the
-  skip rather than leaving it to PowerPoint, so a page that is laid out
-  to hold every name prints every name.
+  answered. The room comes from the two things on the page that are not
+  bars. **The title sits over the question's own chart**, not across the
+  slide: a full-width band pushed the charts down an inch and a half and
+  the inch and a half came out of the pair, where stacked over its own
+  column it costs them nothing and the pair runs from `PAD.top` to
+  `PAD.bottom`. **And the key comes off the charts** - `keyBeside` and
+  `keyBelow`. A key over the top chart is another row of names, so where
+  the pair is squeezed it is drawn once as the slide's own: on the first
+  heading's line, where "by Party" leaves most of the width unused, or,
+  where the answers will not fit there, under the question's own chart,
+  which is in the same colours. Only under a ring - a bar chart of five
+  answers is drawn in one colour, and five swatches under it read as a
+  key to the bars they are beneath rather than to the comparisons across
+  the page - and where neither place will take it the chart keeps its
+  own legend, which is better everywhere else because it follows the
+  chart when the briefing team edits it. The ring gives up its legend
+  when the page carries one, because two keys on a page is what the
+  briefing team asked to be rid of. Three columns were tried instead and
+  taken out again: the bars came out short and the pair needed a key
+  each, and a briefing is read for the bars. And `catAxisLabelFrequency`
+  states the skip rather than leaving it to PowerPoint, so a page that is
+  laid out to hold every name prints every name.
 - **Which map a question gets is `mapKindFor`'s decision, and only its.**
   The question naming the area is followed by the map of where the
   reports came from, which is why that map is no longer in the overview;

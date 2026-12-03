@@ -4,7 +4,8 @@ import { buildDataset } from './analyse';
 import { buildDeck } from './pptx';
 import { inferSchema, toTable } from './schema';
 import { defaultSelection, questionKey } from './selection';
-import { LABEL_MIN, MIN } from './theme';
+import { CONTENT } from './layout';
+import { LABEL_MIN, MIN, TYPE } from './theme';
 
 /*
  * The 2026 campaign is contested by eight parties, and the mission observes
@@ -119,6 +120,19 @@ function chartNaming(xmls: string[], names: string[]): string | undefined {
   );
 }
 
+/** Every placed frame on a slide, in inches. */
+function frames(xml: string): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  const re = /<p:graphicFrame>[\s\S]*?<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/g;
+  let m = re.exec(xml);
+  while (m) {
+    const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 914400);
+    out.push({ x: x!, y: y!, w: w!, h: h! });
+    m = re.exec(xml);
+  }
+  return out;
+}
+
 describe('a comparison names every party and every area', () => {
   it('puts all eight of each on the question page', async () => {
     const xmls = await chartsFor(PARTIES, AREAS);
@@ -133,20 +147,41 @@ describe('a comparison names every party and every area', () => {
     expect(party).toContain('<c:tickLblSkip val="1"/>');
   });
 
-  it('gives each of them a column of its own, with its own key', async () => {
-    const xmls = await chartsFor(PARTIES, AREAS);
-    const party = chartNaming(xmls, PARTIES)!;
-    const area = chartNaming(xmls, AREAS)!;
-    // Side by side, a key over the left-hand chart says nothing about the
-    // right-hand one, so both carry one.
-    expect(party).toContain('<c:legend>');
-    expect(area).toContain('<c:legend>');
+  it('gives each of them the chart height its name needs', async () => {
+    const { slides } = await partsFor(PARTIES, AREAS);
+    const page = slides.find((x) => x.includes('<a:t>by Party</a:t>'))!;
+    expect(page, 'the question page is in the deck').toBeDefined();
+    // The two comparisons are the frames in the right-hand column.
+    const pair = frames(page).filter((f) => f.x > CONTENT.w / 2);
+    expect(pair.length, 'the pair is stacked in one column').toBe(2);
+    for (const f of pair) {
+      expect(f.h / 8, `${f.h.toFixed(2)}in holds eight names`).toBeGreaterThanOrEqual(
+        (TYPE.category * 1.6) / 72,
+      );
+    }
   });
 
-  it('leaves a shorter pair stacked under one key', async () => {
+  it('keeps one key for the pair, off the charts', async () => {
+    const { charts, slides } = await partsFor(PARTIES, AREAS);
+    const party = chartNaming(charts, PARTIES)!;
+    const area = chartNaming(charts, AREAS)!;
+    // A key over the top chart would cost the bars the height the names
+    // need, and the two charts share their colours, so it is drawn once as
+    // the slide's own, on the first heading's line.
+    expect(party).not.toContain('<c:legend>');
+    expect(area).not.toContain('<c:legend>');
+    const page = slides.find((x) => x.includes('<a:t>by Party</a:t>'))!;
+    for (const answer of ['Yes', 'No']) {
+      expect(page, `the key names ${answer}`).toContain(`<a:t>${answer}</a:t>`);
+    }
+  });
+
+  it("leaves a shorter pair under the chart's own key", async () => {
     const xmls = await chartsFor(PARTIES.slice(0, 3), AREAS.slice(0, 3));
     const party = chartNaming(xmls, PARTIES.slice(0, 3))!;
     const area = chartNaming(xmls, AREAS.slice(0, 3))!;
+    // Three rows apiece leave room for it, and PowerPoint's own legend
+    // follows the chart if the briefing team edits it.
     expect(party).toContain('<c:legend>');
     expect(area).not.toContain('<c:legend>');
   });

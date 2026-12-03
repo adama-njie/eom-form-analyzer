@@ -2163,6 +2163,28 @@ export function legendRows(labels: string[], width: number): string[][] {
   return rows;
 }
 
+/** The width one row of key entries takes. */
+function keyRowWidth(labels: string[]): number {
+  return (
+    labels.reduce((w, l) => w + legendWidth(l), 0) + LEGEND_SPACE * (labels.length - 1)
+  );
+}
+
+/**
+ * Whether the key fits on the heading's own line.
+ *
+ * A key over the chart costs the bars its own height, and on a page of
+ * sixteen category names that height is the difference between every name
+ * being printed and PowerPoint dropping every other one. Beside a heading
+ * reading "by Party" there is room for three or four answers and no more,
+ * so this is asked rather than assumed: a key that will not fit stays in
+ * the chart, where it follows the chart if the briefing team edits it.
+ */
+function keyFitsBeside(labels: string[], heading: string, w: number): boolean {
+  const headW = (heading.length * TYPE.chartTitleSmall * 0.6) / 72;
+  return keyRowWidth(labels) + headW + LEGEND_SPACE <= w;
+}
+
 function addLegendRow(
   pptx: PptxGenJS,
   slide: PptxGenJS.Slide,
@@ -2398,22 +2420,64 @@ function drawQuestion(
   const judged = JUDGED.test(q.label);
   const words = planned.words;
 
-  // Never below 24pt. A question that cannot fit at that size was given the
-  // whole slide by `needsOwnSlide`, so there is room for it here.
-  const title = fitText(`${q.code} ${q.label}`.trim(), col.w, 3, TYPE.chartTitle, TYPE.chartTitle);
-  const titleLines = linesNeeded(title.text, col.w, title.fontSize);
+  /*
+   * The question's own answers on the left, the comparisons on the right.
+   *
+   * Two comparisons stack in the right-hand column rather than taking a
+   * third of the slide each: a stacked bar needs width for its category
+   * names, and "Team Gambia Alliance" at 18pt does not fit a four-inch
+   * column. Three columns were tried and taken out again - the bars came
+   * out short and the pair needed a key each, and a briefing is read for
+   * the bars.
+   */
+  const comparisons: { by: 'party' | 'area'; groups: string[] }[] = [];
+  if (parties.length > 0) comparisons.push({ by: 'party', groups: parties });
+  if (areas.length > 0) comparisons.push({ by: 'area', groups: areas });
+
+  /*
+   * A cloud of words and an averaged percentage take the whole column and
+   * draw no comparison beside them, so their title stays where it was,
+   * across the page and centred.
+   */
+  const split = !words && !b.percent && comparisons.length > 0;
+  const panes = split ? columns(2) : [{ x: col.x, w: col.w }];
+  const mainPane = panes[0]!;
+
+  /*
+   * The title goes over the question's own chart, not across the slide.
+   *
+   * A band the width of the page pushed everything under it down an inch
+   * and a half, and the inch and a half came out of the two charts beside
+   * it: eight parties over eight areas in what was left is twenty points
+   * of chart for a category name that needs twenty-six, and PowerPoint
+   * prints every other one and drops the rest silently. Over its own
+   * column the title costs the comparisons nothing, and the pair runs the
+   * full height of the slide. The ring gives up the height instead, which
+   * it can afford - it carries two numbers.
+   *
+   * Never below 24pt: a question that cannot fit at that size was given
+   * the whole slide by `needsOwnSlide`. In a column half as wide it takes
+   * the lines it needs rather than being cut to three of them, because
+   * what would be cut is the question's own wording.
+   */
+  const titleW = mainPane.w;
+  const asked = `${q.code} ${q.label}`.trim();
+  const wanted = Math.max(3, Math.min(6, linesNeeded(asked, titleW, TYPE.chartTitle)));
+  const title = fitText(asked, titleW, wanted, TYPE.chartTitle, TYPE.chartTitle);
+  const titleLines = linesNeeded(title.text, titleW, title.fontSize);
   const titleH = 0.1 + (titleLines * title.fontSize * 1.25) / 72;
   slide.addText(title.text, {
-    ...place({ x: col.x, y: PAD.top, w: col.w, h: titleH }, 'question title'),
+    ...place({ x: mainPane.x, y: PAD.top, w: titleW, h: titleH }, 'question title'),
     fontSize: title.fontSize, color: INK, fontFace: FONT,
-    align: 'center', valign: 'top',
+    align: split ? 'left' : 'center', valign: 'top',
   });
 
   let top = PAD.top + titleH + 0.06;
-  // The figures no chart on this page carries. See `questionFigures`.
+  // The figures no chart on this page carries, under the title and in the
+  // same column as it. See `questionFigures`.
   const figures = questionFigures(dataset, q, b, planned.filter);
-  drawFigureStrip(pptx, slide, figures, { x: col.x, y: top, w: col.w });
-  top += stripHeight(figures, col.w);
+  drawFigureStrip(pptx, slide, figures, { x: mainPane.x, y: top, w: mainPane.w });
+  top += stripHeight(figures, mainPane.w);
   const height = PAD.bottom - top;
 
   // Prose gets a word cloud and the whole space. There is nothing to tally.
@@ -2433,18 +2497,6 @@ function drawQuestion(
     return;
   }
 
-  /*
-   * The question's own answers on the left, the comparisons on the right.
-   *
-   * Where there are two comparisons they stack in the right-hand column
-   * rather than taking a third of the slide each: a stacked bar needs width
-   * for its category names, and "Team Gambia Alliance" at 18pt does not fit
-   * a four-inch column. Half the slide and half the height does fit both.
-   */
-  const comparisons: { by: 'party' | 'area'; groups: string[] }[] = [];
-  if (parties.length > 0) comparisons.push({ by: 'party', groups: parties });
-  if (areas.length > 0) comparisons.push({ by: 'area', groups: areas });
-
   const gap = 0.18;
   // The chart that carries the legend loses the height it takes, and the
   // legend wraps: five answers take two lines.
@@ -2455,61 +2507,55 @@ function drawQuestion(
     GROUP_TITLE + rows * CAT_ROW + (legend ? legendH : 0);
 
   /*
-   * Two comparisons stack in the right-hand column, or stand in columns of
-   * their own.
+   * The comparisons have the slide's full height, title or no title.
    *
-   * Stacked, each gets half the height of the page, and eight parties above
-   * eight Local Government Areas is twenty points of chart for a name that
-   * needs twenty-six: PowerPoint printed every other party and every other
-   * area, so "by Party" named four of the eight parties that campaigned and
-   * said nothing about the other four. A reader cannot tell that from a form
-   * nobody from those parties answered. Where the pair will not both fit,
-   * the page becomes three columns - the question's own chart, then each
-   * comparison beside it at the full height of the slide - which is twice
-   * the room either of them needs. The ring gives up the width, which it can
-   * afford: it carries two numbers.
-   */
-  const stacked =
-    comparisons.length < 2 ||
-    comparisons.reduce((t, c, i) => t + needs(c.groups.length, i === 0), 0) + gap <= height;
-
-  const panes =
-    comparisons.length === 0 ? [{ x: col.x, w: col.w }] : columns(stacked ? 2 : 3);
-  const mainPane = panes[0]!;
-
-  drawAnswerChart(pptx, slide, q, b, counts, judged, {
-    x: mainPane.x, y: top, w: mainPane.w, h: height,
-  });
-
-  if (!stacked) {
-    comparisons.forEach((c, i) => {
-      drawByGroup(pptx, slide, q, b, c.by, c.groups, judged, dataset, {
-        x: panes[i + 1]!.x,
-        y: top,
-        w: panes[i + 1]!.w,
-        h: height,
-        // A legend each. Side by side they are two charts rather than one
-        // pair, and a key over the left-hand one says nothing about the
-        // right-hand one.
-        legend: true,
-      });
-    });
-    return;
-  }
-
-  /*
-   * Stacked, height goes to the chart with more bars in it.
+   * Height goes to the chart with more bars in it.
    *
    * Split evenly, eight Local Government Areas got the same inch and a half
    * as five parties, and PowerPoint responded by printing every other area
    * name and dropping the rest. Each chart takes what its own names need,
    * and what is left over is shared in the same proportion.
    */
-  const needed = comparisons.map((c, i) => needs(c.groups.length, i === 0));
+  const free = PAD.bottom - PAD.top - gap * (comparisons.length - 1);
+  const heights = (legendOn: boolean) =>
+    comparisons.map((c, i) => needs(c.groups.length, legendOn && i === 0));
+  /*
+   * A key over the top chart costs the pair a row of names.
+   *
+   * Eight parties over eight areas need every point of the slide before
+   * PowerPoint will print all sixteen names, and the key is the one thing
+   * on the page that can be moved without taking room from the bars. It
+   * goes on the first heading's own line, where "by Party" leaves most of
+   * the width unused - and where five answers will not fit there, under
+   * the question's own chart in the other column, which is drawn in the
+   * same colours and has the height to spare. Only where the pair is
+   * squeezed: everywhere else PowerPoint's own legend is better, because
+   * it follows the chart when the briefing team edits it.
+   */
+  const answers = b.total.map((c) => c.label);
+  const squeezed =
+    comparisons.length > 1 && heights(true).reduce((a, w) => a + w, 0) > free;
+  const keyBeside =
+    squeezed &&
+    keyFitsBeside(answers, groupHeading(comparisons[0]!.by, dataset), panes[1]!.w);
+  const keyBelow = squeezed && !keyBeside && isRing(q, counts);
+  const keyH = keyBelow ? LEGEND_ROW * legendRows(answers, mainPane.w).length : 0;
+  const needed = heights(!keyBeside && !keyBelow);
   const totalNeeded = needed.reduce((a, w) => a + w, 0);
-  const free = height - gap * (comparisons.length - 1);
 
-  let y = top;
+  drawAnswerChart(pptx, slide, q, b, counts, judged, {
+    x: mainPane.x, y: top, w: mainPane.w, h: height - keyH,
+    pageKey: keyBeside || keyBelow,
+  });
+  if (keyBelow) {
+    addLegendRow(
+      pptx, slide, answers,
+      fillsFor(b.total, { judged, scale: chartScale(q, b.total), perMark: true }),
+      { x: mainPane.x, y: PAD.bottom - keyH, w: mainPane.w, h: keyH },
+    );
+  }
+
+  let y = PAD.top;
   comparisons.forEach((c, i) => {
     const h = (free * needed[i]!) / totalNeeded;
     drawByGroup(pptx, slide, q, b, c.by, c.groups, judged, dataset, {
@@ -2517,10 +2563,11 @@ function drawQuestion(
       y,
       w: panes[1]!.w,
       h,
-      // One legend for the pair. The colours are the same in both and the
+      // One key for the pair. The colours are the same in both and the
       // charts sit one above the other, so repeating it spends height that
       // the bars need.
-      legend: i === 0,
+      legend: !keyBeside && !keyBelow && i === 0,
+      keyBeside: keyBeside && i === 0,
     });
     y += h + gap;
   });
@@ -2666,6 +2713,17 @@ function drawPercentage(
   });
 }
 
+/**
+ * Whether the question's own chart is a ring, and so carries the answers'
+ * colours a mark at a time. A page key may only stand under one of those:
+ * under a bar chart drawn in a single colour, a key of five colours reads
+ * as a key to the bars it is under rather than to the comparisons across
+ * the page.
+ */
+function isRing(q: Question, counts: ReturnType<typeof displayCounts>): boolean {
+  return (q.kind === 'binary' || q.kind === 'categorical') && counts.length <= 4;
+}
+
 function drawAnswerChart(
   pptx: PptxGenJS,
   slide: PptxGenJS.Slide,
@@ -2673,13 +2731,16 @@ function drawAnswerChart(
   b: ReturnType<typeof analyse>,
   counts: ReturnType<typeof displayCounts>,
   judged: boolean,
-  box: { x: number; y: number; w: number; h: number },
+  box: { x: number; y: number; w: number; h: number; pageKey?: boolean },
 ): void {
   const labels = counts.map((c) => c.label);
   const values = counts.map((c) => Number(c.n));
-  const ring = (q.kind === 'binary' || q.kind === 'categorical') && labels.length <= 4;
+  const ring = isRing(q, counts);
   const colours = fillsFor(counts, { judged, scale: chartScale(q, counts), perMark: ring });
-  const placed = place(box, `answers ${q.code}`);
+  const placed = place(
+    { x: box.x, y: box.y, w: box.w, h: box.h },
+    `answers ${q.code}`,
+  );
 
   /*
    * A time question is drawn as columns, not bars.
@@ -2709,8 +2770,12 @@ function drawAnswerChart(
       chartColors: colours,
       holeSize: 52,
       // Legend directly under the title and above the ring, horizontal, as
-      // the reference sets every one of its own.
-      showLegend: true, legendPos: 't', legendFontSize: TYPE.legend,
+      // the reference sets every one of its own - unless the page carries
+      // a key of its own, which names the same answers in the same
+      // colours and is there because the comparisons beside it cannot
+      // spare the room for one. Two keys on a page is what the briefing
+      // team asked to be rid of.
+      showLegend: box.pageKey !== true, legendPos: 't', legendFontSize: TYPE.legend,
       showValue: true, showPercent: true,
       dataLabelColor: ON_FILL, dataLabelFontSize: TYPE.dataLabel,
       dataLabelPosition: 'ctr',
@@ -2826,6 +2891,12 @@ function drawAnswerChart(
   );
 }
 
+/** What a comparison is headed, which is also what the key must fit beside. */
+function groupHeading(by: 'party' | 'area', dataset: Dataset): string {
+  if (by === 'party') return 'by Party';
+  return dataset.geo ? `by ${AREA_WORDS[dataset.division].one}` : 'by area';
+}
+
 /**
  * The same answers, stacked across a grouping.
  *
@@ -2842,7 +2913,7 @@ function drawByGroup(
   groups: string[],
   judged: boolean,
   dataset: Dataset,
-  box: { x: number; y: number; w: number; h: number; legend?: boolean },
+  box: { x: number; y: number; w: number; h: number; legend?: boolean; keyBeside?: boolean },
 ): void {
   const source = by === 'party' ? b.byParty : b.byArea;
   const answers = b.total.map((c) => c.label);
@@ -2862,17 +2933,20 @@ function drawByGroup(
     _colour: colours[i],
   }));
 
-  const heading =
-    by === 'party'
-      ? 'by Party'
-      : dataset.geo
-        ? `by ${AREA_WORDS[dataset.division].one}`
-        : 'by area';
+  const heading = groupHeading(by, dataset);
+  // The key on the heading's own line, where the caller has given the
+  // chart the height a key of its own would have taken. See `keyFitsBeside`.
+  const keyW = box.keyBeside ? keyRowWidth(answers) : 0;
   slide.addText(heading, {
-    ...place({ x: box.x, y: box.y, w: box.w, h: GROUP_TITLE - 0.04 }, 'by-area title'),
+    ...place({ x: box.x, y: box.y, w: box.w - keyW, h: GROUP_TITLE - 0.04 }, 'by-area title'),
     fontSize: TYPE.chartTitleSmall, color: INK, fontFace: FONT,
-    align: 'center', valign: 'middle',
+    align: keyW > 0 ? 'left' : 'center', valign: 'middle',
   });
+  if (keyW > 0) {
+    addLegendRow(pptx, slide, answers, colours, {
+      x: box.x + box.w - keyW, y: box.y, w: keyW, h: GROUP_TITLE - 0.04,
+    });
+  }
 
   slide.addChart(
     pptx.ChartType.bar,

@@ -280,16 +280,27 @@ parties and "by Local Government Area" four areas. Nothing on the page says the
 other four are missing, and a reader has no way of telling that chart apart
 from one drawn on a form four parties never answered.
 
-So the pair stacks in the right-hand half only while both will fit there. Where
-they will not, the page becomes three columns - the question's own chart, then
-each comparison beside it at the full height of the slide, which is twice the
-room either needs. The ring gives up the width, which it can afford, since it
-carries two numbers; the bars give up some of theirs, which is the price of
-naming the rows they belong to. Side by side they are two charts rather than
-one pair, so each carries its own key, where stacked they share the top one's.
-And the skip is stated in the chart rather than left to PowerPoint's judgement,
-so a page laid out to hold every name prints every name. A polling-day form
-records no party and keeps the area breakdown alone.
+So the room is taken from the two things on the page that are not bars. The
+question's title sits over its own chart rather than across the slide, where a
+full-width band pushed everything under it down an inch and a half and the inch
+and a half came out of the pair; over one column it costs them nothing, and the
+two comparisons run the full height of the slide. And the key comes off the
+charts: a key over the top chart is another row of names, so where the pair is
+squeezed it is drawn once, as the slide's own - on the first heading's line,
+where "by Party" leaves most of the width unused, or under the question's own
+ring, which is drawn in the same colours. Not under a bar chart: five answers
+there are five bars of one colour, and a row of swatches beneath them reads as
+a key to those bars rather than to the comparisons across the page. Where
+neither place will take the answers the chart keeps its own legend, which is
+the better key everywhere else, because it follows the chart if the briefing
+team edits it; and the ring gives up its own whenever the page carries one,
+since two keys on a page is what the briefing team asked to be rid of. Three
+columns were tried - the question's own chart and a comparison either side of
+it - and taken out again: the bars came out short and the pair needed a key
+each, and a briefing is read for the bars. The skip is stated in the chart
+rather than left to PowerPoint's judgement, so a page laid out to hold every
+name prints every name. A polling-day form records no party and keeps the area
+breakdown alone.
 
 **A number is counted in bands, everywhere.** One bar per distinct answer
 is useless for a number - forty queue lengths gave forty bars of one - so a
