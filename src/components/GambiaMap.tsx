@@ -566,9 +566,26 @@ export function BubbleMap({
     p: Projector,
     keyPrefix: string,
     spots: { cx: number; cy: number; r: number }[],
-    top: number,
-    bottom: number,
-  ) => [
+    box: Box,
+  ) => {
+    const townSize = size * 0.62;
+    // The deck measures the text; an SVG cannot, so this is the width
+    // of an average character in this face.
+    const widthOf = (text: string, at: number) => text.length * at * 0.55;
+    /*
+     * What a town has to keep clear of: every circle, and every area
+     * name as it is placed. A circle is a circle, but a name is a box -
+     * measured as a circle on its half-width, "Mansa Konko" cleared
+     * half the height of the country and took the towns near it off
+     * the map.
+     */
+    const taken = spots.map((sp) => ({
+      cx: sp.cx,
+      cy: sp.cy,
+      halfW: sp.r,
+      halfH: sp.r,
+    }));
+    return [
     ...shapes.map(({ key, shape }) => (
       <path
         key={`${keyPrefix}-${key}`}
@@ -598,13 +615,14 @@ export function BubbleMap({
         // And inside the drawing: Kuntaur's own circle sits on its
         // centroid, so the name stepped up and off the top edge.
         const inside = (at: number): boolean =>
-          at - size * 0.6 >= top && at + size * 0.6 <= bottom;
+          at - size * 0.6 >= box.y0 && at + size * 0.6 <= box.y1;
         const at = [0, -1.3, 1.3, -2.6, 2.6]
           .map((k) => ny + k * size)
           .find((y) => inside(y) && clear(y));
         if (at === undefined) return null;
         // A name just placed is something for the next one to avoid.
         spots.push({ cx: nx, cy: at, r: Math.max(w, size) / 2 });
+        taken.push({ cx: nx, cy: at, halfW: w / 2, halfH: size * 0.6 });
         return (
           <text
             key={`${keyPrefix}-n-${key}`}
@@ -621,50 +639,94 @@ export function BubbleMap({
         );
       })
       .filter((n) => n !== null),
-    // A few towns as landmarks, as the deck draws them: not one the
-    // area is already named after, and dropped rather than drawn over
-    // anything. See `TOWNS`.
+    /*
+     * And the towns, off the same list and placed as the shaded map
+     * places them: not one the area is already named after, and
+     * dropped rather than drawn over anything.
+     *
+     * This map had towns of its own first, named only to the right of
+     * their dot - which on a country carrying fifty-three circles is a
+     * side that is almost always taken, so the constituency maps came
+     * out with two or three towns on them beside a shaded map of the
+     * same question carrying nine. Four places are tried for the name,
+     * and it is dark on a white halo, which holds over the pale land
+     * and over a circle alike. See `TOWNS`.
+     */
     ...TOWNS.filter(
       (t) => !shapes.some((sh) => sh.key.toLowerCase() === t.name.toLowerCase()),
-    ).map((town) => {
-      const [tx, ty] = p.project(town.lon, town.lat);
-      const w = town.name.length * size * 0.3;
-      const clash = spots.some(
-        (sp) =>
-          sp.cx + sp.r > tx - size * 0.2 &&
-          sp.cx - sp.r < tx + w + size * 0.2 &&
-          Math.abs(sp.cy - ty) < sp.r + size * 0.5,
-      );
-      if (clash) return null;
-      spots.push({ cx: tx + w / 2, cy: ty, r: Math.max(w, size) / 2 });
-      return (
-        <g key={`${keyPrefix}-t-${town.name}`} pointerEvents="none">
-          <circle cx={tx} cy={ty} r={size * 0.1} fill="#9AA6B0" />
-          <text
-            x={tx + size * 0.22}
-            y={ty}
-            dominantBaseline="central"
-            fill="#9AA6B0"
-            style={{ fontSize: size * 0.62 }}
-          >
-            {town.name}
-          </text>
-        </g>
-      );
-    }).filter((n) => n !== null),
-  ];
+    )
+      .map((town) => {
+        const [tx, ty] = p.project(town.lon, town.lat);
+        if (tx < box.x0 || tx > box.x1 || ty < box.y0 || ty > box.y1) return null;
+        const w = widthOf(town.name, townSize);
+        const gap = townSize * 0.5;
+        const dot = townSize * 0.36;
+        // The dot cannot move, so a dot that lands on a label is a
+        // town this map has no room for, whatever the name beside it
+        // does: "Soma" written clear of "Mansa Konko" still had its
+        // marker in the middle of the word.
+        if (
+          taken.some(
+            (sp) =>
+              Math.abs(sp.cx - tx) < sp.halfW + dot && Math.abs(sp.cy - ty) < sp.halfH + dot,
+          )
+        ) {
+          return null;
+        }
+        const at = (
+          [
+            [tx + gap, ty],
+            [tx - gap - w, ty],
+            [tx - w / 2, ty + townSize * 1.2],
+            [tx - w / 2, ty - townSize * 1.2],
+          ] as [number, number][]
+        ).find(([x, y]) => {
+          if (x < box.x0 || x + w > box.x1) return false;
+          if (y - townSize < box.y0 || y + townSize > box.y1) return false;
+          return !taken.some(
+            (sp) =>
+              Math.abs(sp.cx - (x + w / 2)) < sp.halfW + w / 2 + townSize * 0.3 &&
+              Math.abs(sp.cy - y) < sp.halfH + townSize * 0.6,
+          );
+        });
+        if (at === undefined) return null;
+        taken.push({ cx: at[0] + w / 2, cy: at[1], halfW: w / 2, halfH: townSize * 0.6 });
+        taken.push({ cx: tx, cy: ty, halfW: dot, halfH: dot });
+        return (
+          <g key={`${keyPrefix}-t-${town.name}`} pointerEvents="none">
+            <circle
+              cx={tx}
+              cy={ty}
+              r={townSize * 0.18}
+              fill="#252423"
+              stroke="rgb(255 255 255 / 85%)"
+              strokeWidth={2}
+              paintOrder="stroke"
+            />
+            <text
+              className="map-town"
+              x={at[0]}
+              y={at[1]}
+              dominantBaseline="central"
+              style={{ fontSize: townSize }}
+            >
+              {town.name}
+            </text>
+          </g>
+        );
+      })
+      .filter((n) => n !== null),
+    ];
+  };
 
   // Biggest first, so a small circle lands on top of a large one.
   const bySize = (a: BubblePoint, b: BubblePoint) => b.n - a.n;
   const onCountry = [...points].filter((p) => !inInset(p.key)).sort(bySize);
   const urban = [...points].filter((p) => inInset(p.key)).sort(bySize);
-  const countrySpots = spotsOf(projector, onCountry, {
-    x0: 0,
-    y0: 0,
-    x1: projector.width,
-    y1: projector.height,
-  });
-  const urbanSpots = spotsOf(inset, urban, { x0, y0, x1: x0 + insetW, y1: y0 + insetH });
+  const countryBox: Box = { x0: 0, y0: 0, x1: projector.width, y1: projector.height };
+  const insetBox: Box = { x0, y0, x1: x0 + insetW, y1: y0 + insetH };
+  const countrySpots = spotsOf(projector, onCountry, countryBox);
+  const urbanSpots = spotsOf(inset, urban, insetBox);
   const [bx1, by1] = projector.project(bminLon, bmaxLat);
   const [bx2, by2] = projector.project(bmaxLon, bminLat);
   const hovered = points.find((p) => p.key === hover);
@@ -687,7 +749,7 @@ export function BubbleMap({
           </clipPath>
         </defs>
 
-        {land(projector, 'c', countrySpots, 0, projector.height)}
+        {land(projector, 'c', countrySpots, countryBox)}
         {circles(projector, onCountry, countrySpots)}
 
         {/* The box on the country saying where the inset is: without it
@@ -718,7 +780,7 @@ export function BubbleMap({
         </text>
 
         <g clipPath={`url(#${titleId}-inset)`}>
-          {land(inset, 'i', urbanSpots, y0, y0 + insetH)}
+          {land(inset, 'i', urbanSpots, insetBox)}
           {circles(inset, urban, urbanSpots)}
         </g>
         <rect

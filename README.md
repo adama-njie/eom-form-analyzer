@@ -316,9 +316,18 @@ where it was drawn as a row of clipped stumps. A dozen towns are named smaller a
 landmarks, because the country was otherwise drawn with nothing inside it and a reader who
 does not know The Gambia had only the eight area names to go by.
 
-The shaded map and the pie map name them too, off the same list and for the same reason,
-in dark ink with a white halo. That is the one treatment that reads everywhere a town
-lands: the area names are white with a dark halo, and a town copying them came out white
+Every map names them, off the same list and for the same reason, in dark ink with a white
+halo. One drawing does it, and the constituency map, the shaded map, the pie map and both
+maps on screen all call it. The constituency map had towns of its own first - grey, and
+named only to the right of their dot, which on a country carrying fifty-three circles is a
+side that is almost always taken. Those pages came out with two or three towns on them
+beside a shaded map of the same question carrying nine, and a landmark that is on one page
+and not the next reads as a different map rather than as the same country. The drawing is
+given the panel it is working in, too, because the country and the Greater Banjul inset
+are two panels of one picture and a name placed against the whole canvas lands outside its
+own box, where the clip draws it as a row of stumps.
+
+Dark on a white halo is the one treatment that reads everywhere a town lands: the area names are white with a dark halo, and a town copying them came out white
 on white where its name fell off the edge of the country onto the paper, which Badja
 Kunda's and Garowol's both do, their own area being too thin to hold them. A name goes
 beside its dot, or under it, or over it, and the town is dropped where none of those is

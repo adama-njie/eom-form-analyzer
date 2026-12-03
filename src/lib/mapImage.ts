@@ -181,6 +181,21 @@ interface Spot {
   halfH: number;
 }
 
+/**
+ * The rectangle a panel's labels have to stay inside.
+ *
+ * A shaded map is one panel the width of the drawing, but the bubble
+ * map is two - the country and Greater Banjul beside it - and a name
+ * placed against the whole canvas lands outside its own box, where the
+ * clip draws it as a row of stumps.
+ */
+interface Panel {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 /*
  * The towns, as landmarks - the same list the bubble map draws.
  *
@@ -210,7 +225,7 @@ function drawTowns(
   shapes: { key: string }[],
   spots: Spot[],
   size: number,
-  width: number,
+  panel: Panel,
 ): void {
   const townSize = size * 0.62;
   const dot = townSize * 0.18;
@@ -220,7 +235,7 @@ function drawTowns(
   ctx.textBaseline = 'middle';
   for (const town of TOWNS.filter((t) => !named.has(t.name.toLowerCase()))) {
     const [tx, ty] = projector.project(town.lon, town.lat);
-    if (tx < 0 || ty < 0 || ty > projector.height) continue;
+    if (tx < panel.x0 || tx > panel.x1 || ty < panel.y0 || ty > panel.y1) continue;
     const w = ctx.measureText(town.name).width;
     const gap = dot * 2.2;
     // The dot cannot move, so a dot that lands on a label is a town
@@ -243,7 +258,8 @@ function drawTowns(
         [tx - w / 2, ty - townSize * 1.2],
       ] as [number, number][]
     ).find(([x, y]) => {
-      if (x < 0 || x + w > width || y < townSize || y > projector.height) return false;
+      if (x < panel.x0 || x + w > panel.x1) return false;
+      if (y - townSize < panel.y0 || y + townSize > panel.y1) return false;
       return !spots.some(
         (sp) =>
           Math.abs(sp.cx - (x + w / 2)) < sp.halfW + w / 2 + townSize * 0.3 &&
@@ -438,7 +454,12 @@ export function mapPng(
     }
   }
 
-  drawTowns(ctx, projector, shapes, spots, size, width);
+  drawTowns(ctx, projector, shapes, spots, size, {
+    x0: 0,
+    y0: 0,
+    x1: width,
+    y1: projector.height,
+  });
 
   const url = canvas.toDataURL('image/png');
   const binary = atob(url.slice(url.indexOf(',') + 1));
@@ -648,7 +669,7 @@ export function pieMapPng(
       ...spots.map((o) => ({ cx: o.x, cy: o.y, halfW: o.r, halfH: o.r })),
     ],
     size,
-    width,
+    { x0: 0, y0: 0, x1: width, y1: projector.height },
   );
 
   if (overflow.length > 0) {
@@ -825,7 +846,13 @@ export function bubbleMapPng(
    * narrow for its own name goes without one: Banjul and Kanifing are
    * named in the inset, where there is room.
    */
-  type Spot = { cx: number; cy: number; r: number };
+  /**
+   * A circle on the map: where it sits and how big it is.
+   *
+   * Round, and so not the `Spot` a label keeps clear of - that one is
+   * a box, because a word is wider than it is tall.
+   */
+  type Disc = { cx: number; cy: number; r: number };
 
   /*
    * Circles pushed off one another where they would overlap.
@@ -848,12 +875,12 @@ export function bubbleMapPng(
    * real work to do there and pushed one of them under the "Greater
    * Banjul" heading, where it came out as a blue stub.
    */
-  type Box = { x0: number; y0: number; x1: number; y1: number };
+  type Box = Panel;
 
-  const spread = (spots: Spot[], box: Box): Spot[] => {
-    const out = spots.map((sp) => ({ ...sp }));
+  const spread = (discs: Disc[], box: Box): Disc[] => {
+    const out = discs.map((sp) => ({ ...sp }));
     const gap = size * 0.12;
-    const hold = (sp: Spot): void => {
+    const hold = (sp: Disc): void => {
       sp.cx = Math.min(Math.max(sp.cx, box.x0 + sp.r), box.x1 - sp.r);
       sp.cy = Math.min(Math.max(sp.cy, box.y0 + sp.r), box.y1 - sp.r);
     };
@@ -884,7 +911,7 @@ export function bubbleMapPng(
     return out;
   };
 
-  const land = (p: Projector, spots: Spot[], top = 0, bottom = height): void => {
+  const land = (p: Projector, discs: Disc[], box: Box): void => {
     const shapes = areaShapes(division);
     for (const { shape } of shapes) {
       trace(ctx, shape, p.project.bind(p));
@@ -898,6 +925,20 @@ export function bubbleMapPng(
     ctx.textBaseline = 'middle';
     ctx.font = `${size * 0.78}px Arial, "Segoe UI", system-ui, sans-serif`;
     ctx.fillStyle = '#5D6B76';
+    /*
+     * What a town has to keep clear of: every circle, and every area
+     * name as it is placed.
+     *
+     * A circle is a circle, but a name is a box - measured as a circle
+     * on its half-width, "Mansa Konko" cleared half the height of the
+     * country and took Farafenni and Soma off the map with it.
+     */
+    const taken: Spot[] = discs.map((sp) => ({
+      cx: sp.cx,
+      cy: sp.cy,
+      halfW: sp.r,
+      halfH: sp.r,
+    }));
     for (const { label: name, shape } of shapes) {
       const w = ctx.measureText(name).width;
       if (w > shapeWidth(shape, p)) continue;
@@ -911,7 +952,7 @@ export function bubbleMapPng(
        * until it is clear, and is dropped if it never is.
        */
       const clear = (at: number): boolean =>
-        !spots.some(
+        !discs.some(
           (sp) =>
             Math.abs(sp.cx - nx) < sp.r + w / 2 + size * 0.2 &&
             Math.abs(sp.cy - at) < sp.r + size * 0.6,
@@ -922,7 +963,8 @@ export function bubbleMapPng(
        * canvas, where it was drawn as a row of clipped stumps: a
        * name half there reads as a fault in the picture.
        */
-      const inside = (at: number): boolean => at - size * 0.6 >= top && at + size * 0.6 <= bottom;
+      const inside = (at: number): boolean =>
+        at - size * 0.6 >= box.y0 && at + size * 0.6 <= box.y1;
       const at = [0, -1.3, 1.3, -2.6, 2.6]
         .map((k) => ny + k * size)
         .find((y) => inside(y) && clear(y));
@@ -930,47 +972,28 @@ export function bubbleMapPng(
       ctx.fillText(name, nx, at);
       // A name just placed is something for the next one to avoid:
       // Kerewan and Mansa Konko both stepped down onto the same line.
-      spots.push({ cx: nx, cy: at, r: Math.max(w, size) / 2 });
+      discs.push({ cx: nx, cy: at, r: Math.max(w, size) / 2 });
+      taken.push({ cx: nx, cy: at, halfW: w / 2, halfH: size * 0.6 });
     }
 
     /*
-     * A handful of towns, as landmarks.
+     * And the towns, off the same list and drawn the same way as on
+     * every other map in the deck.
      *
-     * The country is drawn with nothing inside it, so a reader who
-     * does not know The Gambia has only the area names to place a
-     * circle by. Smaller and lighter than those names, and dropped
-     * rather than drawn over anything: a landmark that obscures the
-     * data is worse than no landmark.
+     * This map had towns of its own first - grey, and named only to
+     * the right of their dot, which on a country carrying fifty-three
+     * circles is a side that is almost always taken. The constituency
+     * pages came out with two or three towns on them beside a shaded
+     * map of the same question carrying nine, and a landmark that is
+     * on one page and not the next reads as a different map.
+     * `drawTowns` tries four places for the name and keeps it dark on
+     * a white halo, which holds over the pale land and over a circle
+     * alike.
      */
-    ctx.textAlign = 'left';
-    ctx.font = `${size * 0.62}px Arial, "Segoe UI", system-ui, sans-serif`;
-    const dot = size * 0.1;
-    // Not a town the area is already named after: every LGA is named
-    // for its own capital, so half the list would have been drawn
-    // twice, once in each size of grey.
-    const named = new Set(shapes.map((sh) => sh.key.toLowerCase()));
-    for (const town of TOWNS.filter((t) => !named.has(t.name.toLowerCase()))) {
-      const [tx, ty] = p.project(town.lon, town.lat);
-      if (tx < 0 || tx > p.width || ty < 0 || ty > p.height) continue;
-      const w = ctx.measureText(town.name).width;
-      const clash = spots.some(
-        (sp) =>
-          sp.cx + sp.r > tx - dot * 2 &&
-          sp.cx - sp.r < tx + w + dot * 2 &&
-          Math.abs(sp.cy - ty) < sp.r + size * 0.5,
-      );
-      if (clash) continue;
-      ctx.fillStyle = '#9AA6B0';
-      ctx.beginPath();
-      ctx.arc(tx, ty, dot, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillText(town.name, tx + dot * 2.2, ty);
-      spots.push({ cx: tx + w / 2, cy: ty, r: Math.max(w, size) / 2 });
-    }
-    ctx.textAlign = 'center';
+    drawTowns(ctx, p, shapes, taken, size, box);
   };
 
-  const spotsOf = (p: Projector, which: MapPoint[], box: Box): Spot[] =>
+  const discsOf = (p: Projector, which: MapPoint[], box: Box): Disc[] =>
     spread(
       which.map((point) => {
         const [cx, cy] = p.project(point.lon, point.lat);
@@ -984,8 +1007,9 @@ export function bubbleMapPng(
   const bySize = (a: MapPoint, b: MapPoint): number => b.n - a.n;
   const onCountry = points.filter((pt) => !inInset(pt.key)).sort(bySize);
   const urban = points.filter((pt) => inInset(pt.key)).sort(bySize);
-  const countrySpots = spotsOf(projector, onCountry, { x0: 0, y0: 0, x1: width, y1: country });
-  land(projector, countrySpots, 0, country);
+  const countryBox: Box = { x0: 0, y0: 0, x1: width, y1: country };
+  const countrySpots = discsOf(projector, onCountry, countryBox);
+  land(projector, countrySpots, countryBox);
 
   /*
    * One circle, with its figure inside it and no name.
@@ -996,7 +1020,7 @@ export function bubbleMapPng(
    * says where and how much; which constituency it is, is on the list
    * under the map and in the exported table.
    */
-  const bubble = (point: MapPoint, at: Spot): void => {
+  const bubble = (point: MapPoint, at: Disc): void => {
     const { cx, cy, r } = at;
     const fills = sliceFills ?? null;
     const slices = fills && point.counts ? point.counts : null;
@@ -1095,8 +1119,9 @@ export function bubbleMapPng(
       return [x0 + px, y0 + py];
     },
   };
-  const urbanSpots = spotsOf(inset, urban, { x0, y0, x1: x0 + insetW, y1: y0 + insetH });
-  land(inset, urbanSpots, y0, y0 + insetH);
+  const insetBox: Box = { x0, y0, x1: x0 + insetW, y1: y0 + insetH };
+  const urbanSpots = discsOf(inset, urban, insetBox);
+  land(inset, urbanSpots, insetBox);
   urban.forEach((point, i) => bubble(point, urbanSpots[i]!));
   ctx.restore();
   ctx.strokeStyle = 'rgba(93, 107, 118, 0.85)';

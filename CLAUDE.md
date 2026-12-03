@@ -141,8 +141,17 @@ geography.
   circle by. A town is dropped rather than drawn over anything: a
   landmark that obscures the data is worse than no landmark.
   **Every map names them**, off the same list and for the same reason -
-  `drawTowns`, which the shaded map and the pie map both call, and
-  `GambiaMap` on screen. Dark with a white halo, which is the one
+  `drawTowns`, which every map on the deck calls, and `GambiaMap` and
+  `BubbleMap` on screen. The constituency map had towns of its own
+  first, grey and named only to the right of their dot, which on a
+  country carrying fifty-three circles is a side that is almost always
+  taken: those pages came out with two or three towns on them beside a
+  shaded map of the same question carrying nine, and a landmark that is
+  on one page and not the next reads as a different map. A panel box is
+  what each call is given - the country and the Greater Banjul inset
+  are two panels of one drawing, and a name placed against the whole
+  canvas lands outside its own box, where the clip draws it as a row of
+  stumps. Dark with a white halo, which is the one
   treatment that reads everywhere a town lands: the area names are
   white with a dark halo, and a town copying them came out white on
   white where its name fell off the edge of the country onto the paper,
