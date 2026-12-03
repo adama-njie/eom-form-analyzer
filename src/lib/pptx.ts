@@ -2525,20 +2525,26 @@ function drawQuestion(
    * Eight parties over eight areas need every point of the slide before
    * PowerPoint will print all sixteen names, and the key is the one thing
    * on the page that can be moved without taking room from the bars. It
-   * goes on the first heading's own line, where "by Party" leaves most of
-   * the width unused - and where five answers will not fit there, under
-   * the question's own chart in the other column, which is drawn in the
-   * same colours and has the height to spare. Only where the pair is
-   * squeezed: everywhere else PowerPoint's own legend is better, because
-   * it follows the chart when the briefing team edits it.
+   * goes under the question's own ring, in the other column: the ring is
+   * drawn in the same colours, it can afford the half inch, and the
+   * comparison headings stay centred over their own charts. A question
+   * whose own chart is bars cannot take it - five bars of one colour
+   * under five swatches read as a key to them rather than to the
+   * comparisons across the page - so there it goes on the first heading's
+   * line, where "by Party" leaves most of the width unused, and where
+   * that will not hold the answers either the chart keeps its own legend.
+   * Only where the pair is squeezed: everywhere else PowerPoint's own
+   * legend is better, because it follows the chart when the briefing team
+   * edits it.
    */
   const answers = b.total.map((c) => c.label);
   const squeezed =
     comparisons.length > 1 && heights(true).reduce((a, w) => a + w, 0) > free;
+  const keyBelow = squeezed && isRing(q, counts);
   const keyBeside =
     squeezed &&
+    !keyBelow &&
     keyFitsBeside(answers, groupHeading(comparisons[0]!.by, dataset), panes[1]!.w);
-  const keyBelow = squeezed && !keyBeside && isRing(q, counts);
   const keyH = keyBelow ? LEGEND_ROW * legendRows(answers, mainPane.w).length : 0;
   const needed = heights(!keyBeside && !keyBelow);
   const totalNeeded = needed.reduce((a, w) => a + w, 0);

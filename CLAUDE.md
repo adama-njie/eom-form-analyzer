@@ -615,15 +615,16 @@ geography.
   column it costs them nothing and the pair runs from `PAD.top` to
   `PAD.bottom`. **And the key comes off the charts** - `keyBeside` and
   `keyBelow`. A key over the top chart is another row of names, so where
-  the pair is squeezed it is drawn once as the slide's own: on the first
-  heading's line, where "by Party" leaves most of the width unused, or,
-  where the answers will not fit there, under the question's own chart,
-  which is in the same colours. Only under a ring - a bar chart of five
-  answers is drawn in one colour, and five swatches under it read as a
-  key to the bars they are beneath rather than to the comparisons across
-  the page - and where neither place will take it the chart keeps its
-  own legend, which is better everywhere else because it follows the
-  chart when the briefing team edits it. The ring gives up its legend
+  the pair is squeezed it is drawn once as the slide's own, under the
+  question's own ring: the ring is in the same colours, it can afford
+  the half inch, and the comparison headings stay centred over their own
+  charts. Not under a bar chart - five answers there are five bars of
+  one colour, and five swatches beneath them read as a key to those bars
+  rather than to the comparisons across the page - so there it goes on
+  the first heading's line, where "by Party" leaves most of the width
+  unused, and where that will not hold the answers either the chart
+  keeps its own legend, which is better everywhere else because it
+  follows the chart when the briefing team edits it. The ring gives up its legend
   when the page carries one, because two keys on a page is what the
   briefing team asked to be rid of. Three columns were tried instead and
   taken out again: the bars came out short and the pair needed a key
