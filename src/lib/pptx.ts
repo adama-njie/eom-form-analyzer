@@ -77,6 +77,7 @@ import {
   FONT,
   HEADER_BLUE,
   INK,
+  MIN,
   MUTED,
   ON_FILL,
   PANEL,
@@ -1799,7 +1800,12 @@ function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
  * a count cannot be compared between an area holding eighty reports and
  * one holding nine. Every column carries the reports behind it.
  */
-/** The gap between two columns, as a share of a column's own width. */
+/**
+ * The gap between two columns, as a share of a column's own width.
+ *
+ * Stated here because the figures written on the columns have to know
+ * where the columns are, and PowerPoint is told the same number.
+ */
 const SHARE_GAP = 0.4;
 
 /** Where a panel's plot area starts, inside the chart's own box. */
@@ -1810,6 +1816,42 @@ function plotXOf(x: number, w: number, inset: number): number {
 /** How wide it is. */
 function plotWOf(w: number, inset: number): number {
   return w * (1 - inset);
+}
+
+/** How wide a figure is at 1pt, in points. Arial, which the deck is set in. */
+function figureWidth(text: string): number {
+  return [...text].reduce((w, c) => w + (c === '%' ? 0.889 : 0.556), 0);
+}
+
+/*
+ * How large a figure written on a segment may be set.
+ *
+ * As large as the segment will take, which is the point of writing it
+ * here rather than leaving it to PowerPoint: at a flat 12pt - the floor
+ * a data label had to live at - the shares were the smallest thing on a
+ * page whose columns are four inches tall, and a briefing read from the
+ * back of a room could not make them out. The national column is an
+ * inch and a half wide and takes 20pt, which is as large as anything on
+ * a slide goes; a column one of eight takes 15. Nothing is set larger
+ * than `MIN`, because a figure bigger than the heading over it is not
+ * emphasis but noise.
+ *
+ * Width is what the figure may have, and not a condition of drawing it.
+ * Sized strictly to the column, a panel of eight came to 11.5pt, which
+ * is under the floor, and every figure on it vanished - so the page
+ * went from shares too small to read to no shares at all. Under the
+ * floor the figure is set at the floor and allowed to run into the gap
+ * beside its column, which is what it did when PowerPoint wrote it.
+ *
+ * Height is a condition: a segment of 4% is a tenth of an inch tall
+ * whatever the column's width, and a figure taller than its own segment
+ * is written across the answers either side of it.
+ */
+function figureSize(text: string, w: number, h: number): number | null {
+  const byHeight = (h * 72) / 1.5;
+  if (byHeight < TYPE.dataLabel) return null;
+  const byWidth = (w * 72) / figureWidth(text);
+  return Math.floor(Math.max(TYPE.dataLabel, Math.min(MIN, byWidth, byHeight)));
 }
 
 /*
@@ -1844,9 +1886,17 @@ function drawShareValues(
   answers: string[],
   plot: { x: number; y: number; w: number; h: number },
 ): void {
-  const lineH = (TYPE.dataLabel * 1.5) / 72;
   const slot = plot.w / panel.groups.length;
-  const barW = slot / (1 + SHARE_GAP);
+  /*
+   * The figure may use the gap beside its column as well as the column.
+   *
+   * The columns stand a gap apart - two fifths of a column - and a
+   * figure centred on one of them has half of each gap to spill into
+   * before it meets the figure on the next. Measured against the column
+   * alone, "19%" on a panel of eight came out at the floor; measured
+   * against the room it actually has, it is set at 15 and reads.
+   */
+  const room = slot * 0.95;
   panel.groups.forEach((g, j) => {
     const values = answers.map((_, k) => Math.round(g.counts[k]?.pct ?? 0));
     const whole = values.reduce((a, v) => a + v, 0);
@@ -1860,16 +1910,18 @@ function drawShareValues(
       const segTop = plot.y + plot.h - ((below + value) / whole) * plot.h;
       below += value;
       if (value <= 0) return;
-      // A segment too short for the type goes without its figure, as it
-      // did before: two figures on top of one another are worse than
+      const pt = figureSize(`${value}%`, room, segH);
+      // A segment too short for the smallest the figure goes is left
+      // without one: two figures on top of one another are worse than
       // one missing, and the exported table has every one of them.
-      if (segH < lineH) return;
+      if (pt === null) return;
+      const lineH = (pt * 1.5) / 72;
       slide.addText(`${value}%`, {
         ...place(
-          { x: centre - barW / 2, y: segTop + segH / 2 - lineH / 2, w: barW, h: lineH },
+          { x: centre - room / 2, y: segTop + segH / 2 - lineH / 2, w: room, h: lineH },
           `share value ${q.code} ${j} ${k}`,
         ),
-        fontSize: TYPE.dataLabel, color: ON_FILL, fontFace: FONT,
+        fontSize: pt, color: ON_FILL, fontFace: FONT,
         align: 'center', valign: 'middle', wrap: false,
       });
     });

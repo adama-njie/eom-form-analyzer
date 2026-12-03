@@ -184,8 +184,20 @@ wide. The shares page therefore writes its own: the plot area on that page is st
 rather than fitted, which is what makes every panel's columns the same height, and that
 same statement says where each segment of each column is drawn, so the figure is a text
 box of the slide placed on it - one line, never wrapped, and never dropped by a chart that
-thought it had no room. The tick-box page had already gone this way with its counts. Where
-the floor and the available space conflict, the space gives way: a question
+thought it had no room. The tick-box page had already gone this way with its counts.
+
+Once the tool writes them, twelve points stops being a floor set by what PowerPoint would
+not wrap and becomes what it always should have been: the smallest a figure is allowed to
+be. Each share is set as large as its own segment will take - twenty points in the
+national column, which is as large as anything on a slide goes, and fifteen in a panel of
+eight - measured against the column plus the gap beside it, because the figures are
+centred a column apart and cannot meet. Width only ever decides how large: sized strictly
+to the column, a panel of eight came out at eleven and a half points, under the floor, and
+every figure on the panel disappeared. Height decides whether: a segment too short to hold
+a line of type goes without its figure, because two figures on top of one another are
+worse than one missing, and the exported table has every one of them.
+
+Where the floor and the available space conflict, the space gives way: a question
 whose title will not fit a half-width column at 24pt is given the whole slide
 rather than having its title shrunk or cut. The floor reaches the maps too,
 which are canvas images rather than PowerPoint text, so their labels are sized
