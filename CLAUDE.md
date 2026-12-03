@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 363 tests
+npm test           # vitest, 367 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 319 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 323 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -600,6 +600,25 @@ geography.
   percentage, which is averaged and has its own page. The
   order is fixed in `addQuestionSlides`: the question's own page, then the
   map, and the shares after it where the question had a page of counts.
+- **A comparison names every one of its groups.** `CAT_ROW`: a category
+  name needs about 1.6 times its own type size of chart height before
+  PowerPoint starts printing every other one and dropping the rest, and
+  it does it silently. Eight parties stacked over eight Local Government
+  Areas in half a slide is twenty points of chart for a name that needs
+  twenty-six, so the campaign deck's "by Party" charts named four of the
+  eight parties and "by Local Government Area" four of the eight areas -
+  and a reader cannot tell that from a form the other four never
+  answered. Where the pair will not both fit stacked, the page is three
+  columns instead: the question's own chart, then each comparison beside
+  it at the full height of the slide, which is twice the room either of
+  them needs. **The ring gives up the width**, which it can afford - it
+  carries two numbers - and the bars give up some of theirs, which is
+  the price of naming the rows they belong to. **A legend each**, since
+  side by side they are two charts rather than one pair and a key over
+  the left-hand one says nothing about the right-hand one; stacked they
+  still share the top chart's. And `catAxisLabelFrequency` states the
+  skip rather than leaving it to PowerPoint, so a page that is laid out
+  to hold every name prints every name.
 - **Which map a question gets is `mapKindFor`'s decision, and only its.**
   The question naming the area is followed by the map of where the
   reports came from, which is why that map is no longer in the overview;

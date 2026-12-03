@@ -245,12 +245,30 @@ by party, type of event by party, participants by party, inflammatory language
 by party, inducements by party. The column is found from its wording, and then
 every question with a handful of answers is broken down **both** ways, by party
 and by Local Government Area, because the two answer different questions: which
-parties are doing a thing, and where it is happening. They stack in the
-right-hand half of the slide rather than taking a third each, since a stacked
-bar needs width for its category names and "Team Gambia Alliance" at 18pt does
-not fit a four-inch column. Height is shared between them in proportion to how
-many bars each has: split evenly, eight areas got the same inch and a half as
-five parties and PowerPoint printed every other area name. A polling-day form
+parties are doing a thing, and where it is happening. Height is shared between
+them in proportion to what each one's names need: split evenly, eight areas got
+the same inch and a half as five parties and PowerPoint printed every other
+area name.
+
+That is the trap this page keeps falling into. A category name needs about 1.6
+times its own type size of chart height before PowerPoint starts dropping
+every other one, and it does it silently - no warning, no ellipsis, just a
+shorter list. The 2026 campaign is contested by eight parties and observed
+across eight Local Government Areas, and stacked in half a slide that is twenty
+points of chart for a name that needs twenty-six, so "by Party" named four
+parties and "by Local Government Area" four areas. Nothing on the page says the
+other four are missing, and a reader has no way of telling that chart apart
+from one drawn on a form four parties never answered.
+
+So the pair stacks in the right-hand half only while both will fit there. Where
+they will not, the page becomes three columns - the question's own chart, then
+each comparison beside it at the full height of the slide, which is twice the
+room either needs. The ring gives up the width, which it can afford, since it
+carries two numbers; the bars give up some of theirs, which is the price of
+naming the rows they belong to. Side by side they are two charts rather than
+one pair, so each carries its own key, where stacked they share the top one's.
+And the skip is stated in the chart rather than left to PowerPoint's judgement,
+so a page laid out to hold every name prints every name. A polling-day form
 records no party and keeps the area breakdown alone.
 
 **A number is counted in bands, everywhere.** One bar per distinct answer

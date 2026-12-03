@@ -2084,14 +2084,28 @@ function addLegendRow(
  * filed none.
  */
 /**
+ * The chart height one category name needs.
+ *
+ * A category name needs about 1.6 times its own type size before PowerPoint
+ * starts printing every other one and dropping the rest, which it does
+ * silently: the campaign deck's "by Party" charts named four of the eight
+ * parties, and a reader has no way of telling that from a form answered by
+ * four. It is a property of the axis and not of the page, so everything that
+ * decides how many rows a chart may hold reads it here.
+ */
+const CAT_ROW = (TYPE.category * 1.6) / 72;
+
+/** The band a comparison chart's own heading takes, over the chart. */
+const GROUP_TITLE = 0.38;
+
+/**
  * The most teams one column of the page can show.
  *
- * A category name needs about 1.6 times its own type size of chart height
- * before PowerPoint starts printing every other one - which on a chart of
- * teams reads as teams that filed nothing - and what the page has to give
- * is the slide's height less its heading and the column's own title.
+ * What the page has to give is the slide's height less its heading and the
+ * column's own title, and a team missing from the axis reads as a team that
+ * filed nothing. See `CAT_ROW`.
  */
-const TEAMS_PER_COLUMN = Math.floor((PAD.bottom - 1.55) / ((TYPE.category * 1.6) / 72));
+const TEAMS_PER_COLUMN = Math.floor((PAD.bottom - 1.55) / CAT_ROW);
 /** The most columns that fit across the slide with their names readable. */
 const COLUMNS_PER_SLIDE = 4;
 
@@ -2298,36 +2312,73 @@ function drawQuestion(
   if (parties.length > 0) comparisons.push({ by: 'party', groups: parties });
   if (areas.length > 0) comparisons.push({ by: 'area', groups: areas });
 
-  const split = comparisons.length > 0;
-  const panes = split ? columns(2) : [{ x: col.x, w: col.w }];
-  const mainPane = split ? panes[0]! : { x: col.x, w: col.w };
+  const gap = 0.18;
+  // The chart that carries the legend loses the height it takes, and the
+  // legend wraps: five answers take two lines.
+  const legendLines = Math.max(1, Math.ceil(b.total.length / 3));
+  const legendH = (legendLines * TYPE.legend * 1.6) / 72;
+  /** What a comparison needs before PowerPoint starts dropping names. */
+  const needs = (rows: number, legend: boolean): number =>
+    GROUP_TITLE + rows * CAT_ROW + (legend ? legendH : 0);
+
+  /*
+   * Two comparisons stack in the right-hand column, or stand in columns of
+   * their own.
+   *
+   * Stacked, each gets half the height of the page, and eight parties above
+   * eight Local Government Areas is twenty points of chart for a name that
+   * needs twenty-six: PowerPoint printed every other party and every other
+   * area, so "by Party" named four of the eight parties that campaigned and
+   * said nothing about the other four. A reader cannot tell that from a form
+   * nobody from those parties answered. Where the pair will not both fit,
+   * the page becomes three columns - the question's own chart, then each
+   * comparison beside it at the full height of the slide - which is twice
+   * the room either of them needs. The ring gives up the width, which it can
+   * afford: it carries two numbers.
+   */
+  const stacked =
+    comparisons.length < 2 ||
+    comparisons.reduce((t, c, i) => t + needs(c.groups.length, i === 0), 0) + gap <= height;
+
+  const panes =
+    comparisons.length === 0 ? [{ x: col.x, w: col.w }] : columns(stacked ? 2 : 3);
+  const mainPane = panes[0]!;
 
   drawAnswerChart(pptx, slide, q, b, counts, judged, {
     x: mainPane.x, y: top, w: mainPane.w, h: height,
   });
 
+  if (!stacked) {
+    comparisons.forEach((c, i) => {
+      drawByGroup(pptx, slide, q, b, c.by, c.groups, judged, dataset, {
+        x: panes[i + 1]!.x,
+        y: top,
+        w: panes[i + 1]!.w,
+        h: height,
+        // A legend each. Side by side they are two charts rather than one
+        // pair, and a key over the left-hand one says nothing about the
+        // right-hand one.
+        legend: true,
+      });
+    });
+    return;
+  }
+
   /*
-   * Height goes to the chart with more bars in it.
+   * Stacked, height goes to the chart with more bars in it.
    *
    * Split evenly, eight Local Government Areas got the same inch and a half
    * as five parties, and PowerPoint responded by printing every other area
-   * name and dropping the rest. Each chart is weighted by its row count plus
-   * a constant for its title and legend, which is roughly what it needs.
+   * name and dropping the rest. Each chart takes what its own names need,
+   * and what is left over is shared in the same proportion.
    */
-  const gap = 0.18;
-  // The top chart also carries the legend, which wraps: five answers take
-  // two lines, and with five parties under them PowerPoint started
-  // printing every other party name again.
-  const legendLines = Math.max(1, Math.ceil(b.total.length / 3));
-  const weights = comparisons.map(
-    (c, i) => c.groups.length + (i === 0 ? 2 + legendLines : 2),
-  );
-  const totalWeight = weights.reduce((a, w) => a + w, 0);
+  const needed = comparisons.map((c, i) => needs(c.groups.length, i === 0));
+  const totalNeeded = needed.reduce((a, w) => a + w, 0);
   const free = height - gap * (comparisons.length - 1);
 
   let y = top;
   comparisons.forEach((c, i) => {
-    const h = (free * weights[i]!) / totalWeight;
+    const h = (free * needed[i]!) / totalNeeded;
     drawByGroup(pptx, slide, q, b, c.by, c.groups, judged, dataset, {
       x: panes[1]!.x,
       y,
@@ -2685,7 +2736,7 @@ function drawByGroup(
         ? `by ${AREA_WORDS[dataset.division].one}`
         : 'by area';
   slide.addText(heading, {
-    ...place({ x: box.x, y: box.y, w: box.w, h: 0.34 }, 'by-area title'),
+    ...place({ x: box.x, y: box.y, w: box.w, h: GROUP_TITLE - 0.04 }, 'by-area title'),
     fontSize: TYPE.chartTitleSmall, color: INK, fontFace: FONT,
     align: 'center', valign: 'middle',
   });
@@ -2694,7 +2745,10 @@ function drawByGroup(
     pptx.ChartType.bar,
     series.map(({ name, labels, values }) => ({ name, labels, values })),
     {
-      ...place({ x: box.x, y: box.y + 0.38, w: box.w, h: box.h - 0.38 }, `by-area ${q.code}`),
+      ...place(
+        { x: box.x, y: box.y + GROUP_TITLE, w: box.w, h: box.h - GROUP_TITLE },
+        `by-area ${q.code}`,
+      ),
       ...BARE,
       barDir: 'bar',
       barGrouping: 'stacked',
@@ -2709,6 +2763,10 @@ function drawByGroup(
       // number format is what suppresses a zero.
       dataLabelFormatCode: '#,##0;;;',
       catAxisLabelFontSize: TYPE.category,
+      // Every name, and not PowerPoint's idea of how many will fit: the
+      // page is laid out to give each of them the room it needs, and a
+      // skipped name is a party or an area a reader never learns was there.
+      catAxisLabelFrequency: '1',
       showLegend: box.legend !== false, legendPos: 't', legendFontSize: TYPE.legend,
     },
   );
