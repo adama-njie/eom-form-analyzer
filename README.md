@@ -172,11 +172,19 @@ lower again, `LABEL_MIN`, and only there: a data label is written on the mark it
 to and has only that mark's width, so at 18pt "100%" did not fit the column of a 100%
 stacked chart and PowerPoint dropped it rather than drawing it smaller, and at 14pt it
 broke "11%" over two lines and set the per cent sign on a line of its own - which is why
-that one size came back down to 12 when the rest of the scale went up. There is no way to
-tell PowerPoint not to wrap a data label: the box is the mark, so the type has to fit it.
-A figure drawn whole is worth more than one set larger and broken in half,
-and the label is set in white on a filled mark, which is the highest contrast on the
-slide. Where
+that one size came back down to 12 when the rest of the scale went up. A figure drawn
+whole is worth more than one set larger and broken in half, and the label is set in white
+on a filled mark, which is the highest contrast on the slide.
+
+Twelve was not the end of it. There is no way to tell PowerPoint not to wrap a data
+label - pptxgenjs writes the label's body properties empty and there is no option for it -
+and the box PowerPoint gives one is not the mark it sits on but something nearer a third
+of it, so "100%" came out as "10", "0" and "%" on three lines in a national column an inch
+wide. The shares page therefore writes its own: the plot area on that page is stated
+rather than fitted, which is what makes every panel's columns the same height, and that
+same statement says where each segment of each column is drawn, so the figure is a text
+box of the slide placed on it - one line, never wrapped, and never dropped by a chart that
+thought it had no room. The tick-box page had already gone this way with its counts. Where
 the floor and the available space conflict, the space gives way: a question
 whose title will not fit a half-width column at 24pt is given the whole slide
 rather than having its title shrunk or cut. The floor reaches the maps too,

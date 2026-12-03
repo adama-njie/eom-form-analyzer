@@ -34,7 +34,11 @@ const AREAS = [
   'Basse',
 ];
 
-function campaign(parties: string[], areas: string[]) {
+function campaign(
+  parties: string[],
+  areas: string[],
+  answer: (i: number, j: number) => string = (i, j) => ((i + j) % 3 === 0 ? 'Yes' : 'No'),
+) {
   const header = [
     'A.2 Local Government Area (LGA)',
     'B.4 Which candidate/party/coalition organised this event',
@@ -43,11 +47,40 @@ function campaign(parties: string[], areas: string[]) {
   const rows: string[][] = [];
   areas.forEach((area, i) => {
     parties.forEach((party, j) => {
-      rows.push([area, party, (i + j) % 3 === 0 ? 'Yes' : 'No']);
+      rows.push([area, party, answer(i, j)]);
     });
   });
   const table = toTable([header, ...rows]);
   return buildDataset(table, inferSchema(table));
+}
+
+async function partsFor(
+  parties: string[],
+  areas: string[],
+  answer?: (i: number, j: number) => string,
+): Promise<{ charts: string[]; slides: string[] }> {
+  const ds = campaign(parties, areas, answer);
+  const q = ds.questions.find((x) => x.code === 'C.7')!;
+  const deck = buildDeck(ds, undefined, {
+    selection: {
+      ...defaultSelection(ds, 'Campaign report'),
+      maps: false,
+      questions: [questionKey(q)],
+    },
+    includeMaps: false,
+  });
+  const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
+  const zip = await JSZip.loadAsync(buf);
+  const read = (re: RegExp) =>
+    Promise.all(
+      Object.keys(zip.files)
+        .filter((f) => re.test(f))
+        .map((f) => zip.files[f]!.async('string')),
+    );
+  return {
+    charts: await read(/ppt\/charts\/chart\d+\.xml$/),
+    slides: await read(/ppt\/slides\/slide\d+\.xml$/),
+  };
 }
 
 async function chartsFor(parties: string[], areas: string[]): Promise<string[]> {
@@ -115,5 +148,32 @@ describe('a comparison names every party and every area', () => {
     const area = chartNaming(xmls, AREAS.slice(0, 3))!;
     expect(party).toContain('<c:legend>');
     expect(area).not.toContain('<c:legend>');
+  });
+});
+
+describe('the share on a 100% stacked column', () => {
+  it('is written by the tool and not by PowerPoint', async () => {
+    const { charts, slides } = await partsFor(PARTIES, AREAS, () => 'No');
+    // The whole page is one answer, so every column is "100%" - the
+    // figure PowerPoint wrapped onto three lines inside a column an
+    // inch wide, having given the label a text box a third of that.
+    const page = slides.find((x) => x.includes('<a:t>By party</a:t>'));
+    expect(page, 'the shares page is in the deck').toBeDefined();
+    expect(page).toContain('<a:t>100%</a:t>');
+
+    const stacked = charts.filter((x) => x.includes('<c:grouping val="percentStacked"/>'));
+    expect(stacked.length, 'the shares page draws stacked columns').toBeGreaterThan(0);
+    for (const x of stacked) {
+      expect(x, 'the chart writes no value of its own').toContain('<c:showVal val="0"/>');
+    }
+  });
+
+  it('is on every segment the column has room for', async () => {
+    const { slides } = await partsFor(PARTIES, AREAS, (i, j) => ((i + j) % 2 === 0 ? 'Yes' : 'No'));
+    const page = slides.find((x) => x.includes('<a:t>By party</a:t>'))!;
+    // Half and half, in every panel: the national column, eight
+    // parties and eight areas, each carrying both figures.
+    const fifties = page.match(/<a:t>50%<\/a:t>/g) ?? [];
+    expect(fifties.length).toBe((1 + PARTIES.length + AREAS.length) * 2);
   });
 });

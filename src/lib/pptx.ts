@@ -1799,6 +1799,83 @@ function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
  * a count cannot be compared between an area holding eighty reports and
  * one holding nine. Every column carries the reports behind it.
  */
+/** The gap between two columns, as a share of a column's own width. */
+const SHARE_GAP = 0.4;
+
+/** Where a panel's plot area starts, inside the chart's own box. */
+function plotXOf(x: number, w: number, inset: number): number {
+  return x + inset * w;
+}
+
+/** How wide it is. */
+function plotWOf(w: number, inset: number): number {
+  return w * (1 - inset);
+}
+
+/*
+ * The share written on each segment, by this tool rather than by
+ * PowerPoint.
+ *
+ * A data label gets a text box PowerPoint sizes itself, and it is far
+ * narrower than the column it sits on: at 18pt "100%" did not fit one
+ * and PowerPoint drew nothing at all, at 14pt it broke "11%" over two
+ * lines, and at 12pt - the floor, and as low as a figure on a slide
+ * goes - "100%" came out as "10", "0" and "%" on three lines, which a
+ * reader at the back counts as three figures. There is nothing to set
+ * against it: pptxgenjs writes `<a:bodyPr/>` for a data label with no
+ * attributes, so the box cannot be told not to wrap.
+ *
+ * The plot area is stated rather than fitted, though - that is what
+ * makes every panel's columns the same height - so where each segment
+ * is drawn is known here, exactly, and the figure can be written on it
+ * as a text box of the slide's own: one line, never wrapped, and never
+ * dropped for want of room that the chart thought it did not have.
+ * This is what the tick-box page already does with its counts.
+ *
+ * The shares are the rounded figures the chart itself was given, out of
+ * their own total, because that is what PowerPoint stacks: three
+ * answers rounding to 101 draw a column of 101 parts, and a label
+ * placed on a hundred would drift off its segment.
+ */
+function drawShareValues(
+  slide: PptxGenJS.Slide,
+  q: Question,
+  panel: SharePanel,
+  answers: string[],
+  plot: { x: number; y: number; w: number; h: number },
+): void {
+  const lineH = (TYPE.dataLabel * 1.5) / 72;
+  const slot = plot.w / panel.groups.length;
+  const barW = slot / (1 + SHARE_GAP);
+  panel.groups.forEach((g, j) => {
+    const values = answers.map((_, k) => Math.round(g.counts[k]?.pct ?? 0));
+    const whole = values.reduce((a, v) => a + v, 0);
+    if (whole <= 0) return;
+    const centre = plot.x + (j + 0.5) * slot;
+    let below = 0;
+    values.forEach((value, k) => {
+      const segH = (plot.h * value) / whole;
+      // The first answer is drawn at the foot of the column, as
+      // PowerPoint stacks the first series there.
+      const segTop = plot.y + plot.h - ((below + value) / whole) * plot.h;
+      below += value;
+      if (value <= 0) return;
+      // A segment too short for the type goes without its figure, as it
+      // did before: two figures on top of one another are worse than
+      // one missing, and the exported table has every one of them.
+      if (segH < lineH) return;
+      slide.addText(`${value}%`, {
+        ...place(
+          { x: centre - barW / 2, y: segTop + segH / 2 - lineH / 2, w: barW, h: lineH },
+          `share value ${q.code} ${j} ${k}`,
+        ),
+        fontSize: TYPE.dataLabel, color: ON_FILL, fontFace: FONT,
+        align: 'center', valign: 'middle', wrap: false,
+      });
+    });
+  });
+}
+
 function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): void {
   const { q, shares } = planned;
   if (!shares) return;
@@ -1901,18 +1978,22 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
         layout: { x: inset, y: baseH / frameH, w: 1 - inset, h: plotH / frameH },
         barDir: 'col',
         barGrouping: 'percentStacked',
-        barGapWidthPct: 40,
+        barGapWidthPct: SHARE_GAP * 100,
         chartColors: colours,
-        showValue: true,
-        dataLabelPosition: 'ctr',
-        dataLabelColor: ON_FILL,
-        dataLabelFontSize: TYPE.dataLabel,
-        dataLabelFormatCode: '0"%";;;',
+        // The shares are written on the slide instead. See `drawShareValues`.
+        showValue: false,
         catAxisLabelFontSize: TYPE.category,
         catAxisLabelRotate: band.rotate,
         showLegend: false,
       },
     );
+
+    drawShareValues(s, q, panel, shares.answers, {
+      x: plotXOf(x, w, inset),
+      y: frameY + baseH,
+      w: plotWOf(w, inset),
+      h: plotH,
+    });
 
     /*
      * The base over each column rather than inside its name.
@@ -1924,8 +2005,8 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
      * stays on the page - above the column it belongs to, where every
      * column is full height and the row of them reads straight across.
      */
-    const plotX = x + inset * w;
-    const plotW = w * (1 - inset);
+    const plotX = plotXOf(x, w, inset);
+    const plotW = plotWOf(w, inset);
     panel.groups.forEach((g, j) => {
       const centre = plotX + ((j + 0.5) * plotW) / panel.groups.length;
       s.addText(String(g.n), {

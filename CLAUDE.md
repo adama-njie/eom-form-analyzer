@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 367 tests
+npm test           # vitest, 369 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 323 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 325 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -988,10 +988,20 @@ geography.
   wrapped per cent sign was in the deck as shipped: a share written over
   two lines reads as two figures, and a reader at the back counts the
   "%" as a mark of its own. There is nothing to set against it -
-  pptxgenjs writes `<a:bodyPr/>` for a data label with no attributes,
-  and the box a label gets is the mark it sits on - so the type is what
-  gives way. It is white on a filled mark, the highest contrast on the
-  slide, and reads at 12.
+  pptxgenjs writes `<a:bodyPr/>` for a data label with no attributes, so
+  the box cannot be told not to wrap - and the box is not the mark
+  either: PowerPoint sizes it itself, to about a third of the column it
+  sits on, so at 12pt "100%" still came out as "10", "0" and "%" on
+  three lines in the national column of a shares page an inch wide.
+  **So the shares page writes its own figures** - `drawShareValues`,
+  text boxes of the slide placed on the segments, one line each and
+  never wrapped - which it can do because that page states its plot
+  area rather than letting PowerPoint fit it, so where every segment
+  lands is known. The tick-box page already wrote its counts this way
+  and for the same reason. The type is still 12 and still white on a
+  filled mark, the highest contrast on the slide; a segment too short to
+  hold a line of it goes without its figure rather than printing one
+  across its neighbour.
 - **A mean score is written to one decimal place.** `scoreLabel`, in the
   deck, on the dashboard, in the Word report and in its sentences. Two
   decimals said more than the scale knows: a mean of 3.44 out of 4 is
