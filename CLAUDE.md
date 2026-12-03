@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 371 tests
+npm test           # vitest, 374 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 329 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 332 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -216,6 +216,14 @@ geography.
   `place` threw and the campaign deck refused to build at all rather
   than one page coming out wrong. The band grows and the chart gives
   up the room.
+  **And an entry too wide for the whole band is shortened** -
+  `fitLegendLabel`. Rows do not help where one answer is a sentence:
+  the deck still refused to build, and the analyst was left with the
+  dialogue and no file at all. A question answered in sentences does
+  that, and a column of them classifies as answers rather than as prose
+  once enough reports repeat one. The ellipsis says the answer is
+  longer than the swatch beside it, and the answer in full is on the
+  chart the key names, in the export and on screen.
 - **A file reports against seven regions or eight LGAs, and the file
   says which.** The campaign form asks for the Local Government Area and
   offers all eight. The polling-day forms ask for the region and offer

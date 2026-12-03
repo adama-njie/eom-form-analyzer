@@ -2136,6 +2136,25 @@ const legendWidth = (label: string): number =>
   LEGEND_SWATCH + LEGEND_GAP + (label.length * TYPE.legend * 0.62) / 72 + 0.1;
 
 /**
+ * An entry shortened to the row it has to fit on.
+ *
+ * `place` refuses a shape that runs off the slide, which is the defence
+ * that keeps a deck from going out wrong - but a key entry wider than the
+ * whole band took the deck with it: nothing was built at all, and the
+ * analyst was left with the dialogue and no file. A question whose
+ * answers are sentences does that. Shortened it is still a key, and the
+ * ellipsis says the answer is longer than the swatch beside it; the
+ * answer in full is on the chart it names, in the export and on screen.
+ */
+function fitLegendLabel(label: string, width: number): string {
+  if (legendWidth(label) <= width) return label;
+  const room = width - LEGEND_SWATCH - LEGEND_GAP - 0.1;
+  const chars = Math.floor((room * 72) / (TYPE.legend * 0.62)) - 1;
+  if (chars < 1) return '…';
+  return `${label.slice(0, chars).trimEnd()}…`;
+}
+
+/**
  * The legend's entries, packed into the rows they need.
  *
  * One row until one row will not hold them. "B.4 Which
@@ -2149,7 +2168,8 @@ export function legendRows(labels: string[], width: number): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let used = 0;
-  for (const label of labels) {
+  for (const whole of labels) {
+    const label = fitLegendLabel(whole, width);
     const need = legendWidth(label) + (row.length > 0 ? LEGEND_SPACE : 0);
     if (row.length > 0 && used + need > width) {
       rows.push(row);
