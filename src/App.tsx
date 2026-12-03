@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
 import {
   BarList,
@@ -212,7 +213,11 @@ export default function App() {
         // Render a print-only view holding exactly the chosen content, so
         // what prints does not depend on which tab happens to be open.
         setPrinting(sel);
-        await new Promise((r) => window.setTimeout(r, 350));
+        // Printed once the view is actually on the page, rather than
+        // after a fixed wait: "Everything" on a long form is hundreds of
+        // charts, and a wait that is long enough on this laptop is a
+        // guess about every other one.
+        await printReady();
         window.print();
         setPrinting(null);
       }
@@ -435,14 +440,26 @@ export default function App() {
         />
       )}
 
-      {printing && (
-        <PrintView
-          dataset={dataset}
-          filter={rowFilter}
-          selection={printing}
-          questions={selectedQuestions(dataset, printing)}
-        />
-      )}
+      {/*
+        * Printed from the body, not from inside the app.
+        *
+        * The print stylesheet hides `.app` and shows `.printview`, and a
+        * child of a hidden element cannot be shown: rendered here the
+        * whole view was display:none at the moment of printing, and the
+        * analyst who asked for a PDF got one blank page with a header
+        * and a footer. A portal puts it beside the app rather than
+        * within it.
+        */}
+      {printing &&
+        createPortal(
+          <PrintView
+            dataset={dataset}
+            filter={rowFilter}
+            selection={printing}
+            questions={selectedQuestions(dataset, printing)}
+          />,
+          document.body,
+        )}
 
       <footer className="foot">
         <p>
@@ -452,6 +469,34 @@ export default function App() {
       </footer>
     </div>
   );
+}
+
+/**
+ * Waits for the print view to be on the page and laid out.
+ *
+ * React has to commit it and the browser has to lay it out before
+ * `window.print()` takes its snapshot: "Everything" on a long form is
+ * hundreds of charts, and the fixed wait that stood here was a guess
+ * about how long that takes on a machine nobody has measured. Polled
+ * on a timer rather than on `requestAnimationFrame`, which stops
+ * altogether in a tab that is not on screen. The cap is there so a
+ * selection that somehow renders nothing still gets back to the
+ * dialogue rather than leaving the button on "Working".
+ */
+function printReady(): Promise<void> {
+  return new Promise((done) => {
+    const start = Date.now();
+    let seen = 0;
+    const tick = () => {
+      if (document.querySelector('.printview')) seen += 1;
+      if (seen > 1 || Date.now() - start > 5000) {
+        done();
+        return;
+      }
+      window.setTimeout(tick, 60);
+    };
+    window.setTimeout(tick, 60);
+  });
 }
 
 /* ------------------------------------------------------------------ */

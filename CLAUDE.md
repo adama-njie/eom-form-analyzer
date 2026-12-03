@@ -976,6 +976,17 @@ geography.
   share is of, which is the unit and not a sentence about the map. A pie
   map's pies are sized by report count and nudged apart where they would
   overlap.
+- **The print view is rendered into the body, not into the app.** The
+  print stylesheet hides `.app` and shows `.printview`, and a child of a
+  `display: none` element cannot be shown by any rule of its own, so
+  rendered where it was - inside the app, beside the export dialogue -
+  the whole thing was hidden at the moment of printing and "Print / PDF"
+  produced one blank page with a header and a footer. `createPortal` in
+  `App.tsx` puts it beside the app instead. And it is printed once the
+  view is on the page rather than after a fixed wait: `printReady`
+  polls on a timer, because `requestAnimationFrame` does not run at all
+  in a tab that is not on screen. There are no component tests here -
+  `environment: 'node'` - so this one is checked in a browser.
 - **An export says which period it covers.** The header offers all period /
   campaign period / before it, and only when the file straddles the start.
   Reports are placed by the date of the event where the form asks for one
