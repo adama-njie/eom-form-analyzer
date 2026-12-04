@@ -240,6 +240,26 @@ describe('a section on one page', () => {
     const ds = form();
     expect(sectionOverviews(ds, ds.questions).map((o) => o.section)).toEqual(['F', 'J']);
   });
+
+  it('draws every 100% stacked chart against the whole of its axis', async () => {
+    /*
+     * PowerPoint scales a value axis to the data unless it is told not
+     * to, and it does that on a percent-stacked chart too: a row
+     * answered Yes on 95% of reports and No on 5% was drawn as half a
+     * bar each, and the National panel of a shares page - one column,
+     * so two values - drew 85% as two fifths of the column. The figure
+     * written on the segment was right throughout, which is what made
+     * it unreadable rather than merely wrong. LibreOffice always drew
+     * nought to one, so no render of these pages showed it.
+     */
+    const xml = await charts();
+    const stacked = xml.filter((x) => x.includes('percentStacked'));
+    expect(stacked.length).toBeGreaterThan(0);
+    for (const chart of stacked) {
+      expect(chart).toContain('<c:max val="1"/>');
+      expect(chart).toContain('<c:min val="0"/>');
+    }
+  });
 });
 
 describe('a question across the country', () => {

@@ -306,6 +306,28 @@ export const BARE = {
 } as const;
 
 /**
+ * The axis a 100% stacked chart is drawn against: nought to all of it.
+ *
+ * PowerPoint scales a value axis to the data unless it is told not to,
+ * and it does that on a percent-stacked chart too, where the only
+ * sensible axis is the whole of it. The shares page's National panel
+ * holds one column, so its only two values are 0.85 and 1.00, and
+ * PowerPoint drew the axis from 0.75 to 1: a question answered Yes on
+ * 85% of reports came out as a column two fifths dark, under a figure
+ * reading 85%. A section's page is worse - laid along a bar, 95% and 5%
+ * were drawn as half each.
+ *
+ * The unit is a fraction and not a percentage, so the top of the axis is
+ * 1. Stated as 100 the whole column shrinks to a hundredth of the plot,
+ * which is how this was confirmed. LibreOffice always drew nought to
+ * one, which is why every render of these pages looked right.
+ */
+export const FULL_SCALE = {
+  valAxisMinVal: 0,
+  valAxisMaxVal: 1,
+} as const;
+
+/**
  * The colour an answer has whatever chart it is on.
  *
  * Yes, No and the non-answers are the same colour on every page of the

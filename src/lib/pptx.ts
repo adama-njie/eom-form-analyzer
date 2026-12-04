@@ -73,6 +73,7 @@ import {
   FLAG,
   RULE,
   BARE,
+  FULL_SCALE,
   CAT,
   answerFills,
   fixedColour,
@@ -1874,6 +1875,10 @@ function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
     {
       ...place({ x: PAD.x, y: top, w: CONTENT.w, h: PAD.bottom - top }, 'section chart'),
       ...BARE,
+      // Nought to all of it, stated rather than left to the renderer.
+      // See `FULL_SCALE`: eight rows all answered Yes on nine reports in
+      // ten were drawn as half a bar each.
+      ...FULL_SCALE,
       barDir: 'bar',
       barGrouping: 'percentStacked',
       barGapWidthPct: 40,
@@ -2186,6 +2191,10 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
       {
         ...place({ x, y: frameY, w, h: frameH }, `shares ${q.code} ${i}`),
         ...BARE,
+        // Nought to all of it. See `FULL_SCALE`: the National panel holds
+        // one column, so PowerPoint scaled its axis to the two values in
+        // it and drew 85% as two fifths of the column.
+        ...FULL_SCALE,
         // Half the room each side. See `plotXOf`.
         layout: { x: inset / 2, y: baseH / frameH, w: 1 - inset, h: plotH / frameH },
         barDir: 'col',
@@ -3149,6 +3158,9 @@ function drawByGroup(
         `by-area ${q.code}`,
       ),
       ...BARE,
+      // From nought, as every count chart is. A renderer left to scale
+      // this itself may start the axis above it. See `FULL_SCALE`.
+      valAxisMinVal: 0,
       barDir: 'bar',
       barGrouping: 'stacked',
       barGapWidthPct: 55,

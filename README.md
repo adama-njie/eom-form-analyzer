@@ -927,6 +927,24 @@ knows: a mean of 3.44 out of 4 is drawn from reports that each answered 3 or 4, 
 second decimal moves with a single report. One place, in the one function that writes it,
 so the deck, the dashboard, the Word report and its sentences all print the same figure.
 
+**A 100% stacked chart says where its axis starts and ends.** PowerPoint scales a value
+axis to the data unless the file tells it not to, and it does that on a percent-stacked
+chart as well - where the only sensible axis is the whole of it. The National panel of a
+shares page holds one column, so the only two values in the chart are 0.85 and 1.00, and
+PowerPoint drew the axis from 0.75 to 1: a question answered Yes on 85% of reports came
+out as a column two fifths dark, with "85%" written on the dark part. A section's page was
+worse, because a row of 95% and 5% laid along a bar was drawn as half each. Every figure
+the tool writes was right throughout, which is what made those pages unreadable rather
+than merely wrong - the words said one thing and the picture another.
+
+The axis is now stated on every such chart: nought to one, because the unit of a
+percent-stacked axis is a fraction and not a percentage (stated as 100 the whole column
+shrinks to a hundredth of the plot, which is how that was confirmed). It took a while to
+find because LibreOffice draws nought to one whatever the file says, so every render in
+this repository looked correct; it was found in the end by rendering the deck with
+PowerPoint itself through `PowerPoint.Application` and measuring the pixels of the
+columns, which is now what settles a question about a renderer rather than about a file.
+
 **A decimal is a full stop, even on a German laptop.** Everything the tool writes itself
 is formatted as en-GB. A chart's data labels are not written by the tool at all: PowerPoint
 renders them when the file is opened, using the regional settings of the machine it is

@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 387 tests
+npm test           # vitest, 388 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 345 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 346 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -1077,6 +1077,22 @@ geography.
   area a drill-down and the deck a grouped page, and a group never splits
   across a column. Constituency answers are resolved against the gazetteer so
   spelling variants collapse; unrecognised answers stay as written.
+- **A 100% stacked chart states its axis: nought to all of it.**
+  `FULL_SCALE`, spread into every `percentStacked` chart. PowerPoint
+  scales a value axis to the data unless it is told not to, and it does
+  that on a percent-stacked chart as well, where the only sensible axis
+  is the whole of it: the shares page's National panel holds one
+  column, so its only two values are 0.85 and 1.00, and PowerPoint drew
+  the axis from 0.75 to 1 and the column two fifths dark under a figure
+  reading 85%. A section's page was worse - 95% and 5% along a bar came
+  out as half each. The figures this tool writes were right throughout,
+  which is what made the pages unreadable rather than merely wrong. The
+  axis unit is a fraction, so the top of it is 1; stated as 100 the
+  column shrinks to a hundredth of the plot. **LibreOffice draws nought
+  to one whatever the file says**, so no render in this repository ever
+  showed it - it was found by rendering the deck with PowerPoint itself
+  through `PowerPoint.Application` and measuring the pixels. A count
+  chart states its nought for the same reason.
 - **Nothing on a slide is set below 20pt**, and a question title below 24pt.
   Inside a chart the floor is `CHART_MIN`, four points lower, and a value
   written on a mark is `LABEL_MIN`, four points lower again: a data label
@@ -1186,6 +1202,23 @@ Then look at the image. Several bugs in this tool's history — a dropped word i
 a cloud, a legend with no room, bars in reverse — were invisible in the code and
 obvious in the render. Maps and word clouds need a browser canvas, so a deck
 built in Node has neither; build through the UI when you need to see them.
+
+**LibreOffice is not PowerPoint, and the difference has shipped a wrong
+chart.** It fills in what a file leaves unsaid — a percent-stacked axis is
+nought to one there whatever the file says, where PowerPoint scales it to the
+data. Where the doubt is about what a renderer does rather than about what the
+file holds, render with PowerPoint itself:
+
+```powershell
+$app = New-Object -ComObject PowerPoint.Application
+$pres = $app.Presentations.Open("C:\path\deck.pptx", $true, $false, $false)
+$pres.Slides.Item(51).Export("C:\path\s51.png", "PNG", 1400, 788)
+$pres.Close(); $app.Quit()
+```
+
+A probe deck of one slide, built straight from pptxgenjs with one thing varied
+per chart, settles such a question in a single render; measuring the segments
+with PIL beats reading them off a screenshot.
 
 ## Deployment
 
