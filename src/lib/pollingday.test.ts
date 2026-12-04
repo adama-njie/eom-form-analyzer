@@ -278,4 +278,48 @@ describe('the figures a coverage page carries', () => {
   it('finds what kind of place was observed', () => {
     expect(stationTypeQuestion(form())?.code).toBe('B.5');
   });
+
+  /*
+   * And the tiles carrying them are the height of their own text.
+   *
+   * They were a flat 1.25in, or 1.05 where they wrapped to a second
+   * row, with a 42pt figure inside: seven tiles on the opening form
+   * came to 2.84in of the 6.7in the page has and left the three charts
+   * below them 3.56in. The front page is read for the figures and for
+   * the charts both.
+   */
+  it('sizes a tile to the caption and the figure in it, and no more', async () => {
+    const page = await coverageSlide();
+    const boxes = [...page.matchAll(/<a:off x="(\d+)" y="(\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/>/g)]
+      .map((m) => ({ y: Number(m[2]) / EMU, h: Number(m[4]) / EMU }))
+      // The group's own empty frame comes first in every slide.
+      .filter((b) => b.h > 0);
+    // The tile, then the caption and the figure drawn on it.
+    const [tile, caption, figure] = boxes;
+    expect(caption!.y - tile!.y).toBeCloseTo(0.08, 2);
+    expect(figure!.y).toBeCloseTo(caption!.y + caption!.h, 2);
+    expect(tile!.y + tile!.h - (figure!.y + figure!.h)).toBeCloseTo(0.06, 2);
+  });
+
+  it('gives the charts below the tiles more of the page than the tiles take', async () => {
+    const page = await coverageSlide();
+    const frame = /<p:graphicFrame>[\s\S]*?<a:off x="\d+" y="(\d+)"\/><a:ext cx="\d+" cy="(\d+)"\/>/.exec(
+      page,
+    )!;
+    expect(Number(frame[2]) / EMU).toBeGreaterThan(Number(frame[1]) / EMU);
+  });
 });
+
+const EMU = 914400;
+
+/** The deck's front page, which is slide 2: the cover comes first. */
+async function coverageSlide(): Promise<string> {
+  const ds = form();
+  const deck = buildDeck(ds, undefined, {
+    selection: { ...defaultSelection(ds, 'Opening'), maps: false, questions: [] },
+    includeMaps: false,
+  });
+  const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
+  const zip = await JSZip.loadAsync(buf);
+  return zip.files['ppt/slides/slide2.xml']!.async('string');
+}

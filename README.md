@@ -508,6 +508,16 @@ below it; counting those lines is also now done on the words, since "Reports in 
 period" is twenty-six characters on a thirteen-character line - two lines by arithmetic, and
 three as any renderer sets it, the third drawn through the figure beneath.
 
+And the tiles themselves are now the height of what they hold. A tile was a flat 1.25in
+with its figure set at 42pt - the size a percentage page gives a figure that has a whole
+slide to itself - so the opening form's seven tiles stood in two rows 2.84in deep and
+left the three charts under them 3.56in of the 6.7in the page has. The tile is now a
+tenth of an inch of air, the caption's own lines, the figure at 32pt, and a little under
+a tenth below it, which gives the charts a third of an inch back on a page of two rows
+and half an inch on a page of one. The caption cannot go further: nothing a slide says is
+set below 20pt, and at 20pt "Polling stations visited" is two lines in a tile a quarter of
+the slide wide.
+
 **A clock time is a time.** "A.2 Time of arrival" is a real date cell, and a date
 cell read without `cellDates` is a serial number - 46361.3194 - which looks numeric to
 anything that reads it as text. So the deck printed a hundred observers' arrival times as

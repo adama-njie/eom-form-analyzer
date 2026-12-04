@@ -568,9 +568,21 @@ function addCoverageSlide(
   const captionLines = Math.max(
     ...tiles.map(([label]) => lineCount(label, captionW, TYPE.figureLabel)),
   );
+  /*
+   * And the tile is the height of what it holds, no more: a tenth of an
+   * inch of air, the caption's lines, the figure's own line, and a
+   * little under a tenth below it.
+   *
+   * It was a flat 1.25in - 1.05 where the tiles wrapped to two rows -
+   * plus whatever a second caption line added, with a 42pt figure
+   * inside it. Form A carries seven tiles, so two rows came to 2.84in
+   * and left the three charts below them 3.56in of the 6.7in the page
+   * has. The figures are what a front page is read for and the charts
+   * are the rest of it.
+   */
   const captionH = 0.3 * captionLines;
-  const tileH = (tileRows > 1 ? 1.05 : 1.25) + (captionH - 0.3);
-  const figureH = tileH - 0.14 - captionH;
+  const figureH = Math.ceil((TYPE.tileFigure * 1.08) / 72 * 100) / 100;
+  const tileH = 0.08 + captionH + figureH + 0.06;
   /*
    * One size for every figure on the row, and that is the size the
    * longest of them fits at.
@@ -583,7 +595,7 @@ function addCoverageSlide(
    * number, so the row takes the smaller size throughout.
    */
   const figurePt = Math.min(
-    ...tiles.map(([, value]) => fitText(value, captionW, 1, TYPE.figure, MIN).fontSize),
+    ...tiles.map(([, value]) => fitText(value, captionW, 1, TYPE.tileFigure, MIN).fontSize),
   );
   tiles.forEach(([label, value], i) => {
     const col = tileCols[i % perRow]!;
@@ -594,7 +606,7 @@ function addCoverageSlide(
     });
     // Caption above the figure, as the reference's own KPI cards set them.
     s.addText(label, {
-      x: col.x + tilePad, y: y + 0.1, w: captionW, h: captionH,
+      x: col.x + tilePad, y: y + 0.08, w: captionW, h: captionH,
       fontSize: TYPE.figureLabel, color: MUTED, fontFace: FONT,
       // The tile's own padding is the margin; a text box keeps a tenth
       // of an inch of its own at each side unless it is told not to,
@@ -602,7 +614,7 @@ function addCoverageSlide(
       margin: 0,
     });
     s.addText(value, {
-      x: col.x + tilePad, y: y + 0.1 + captionH, w: captionW, h: figureH,
+      x: col.x + tilePad, y: y + 0.08 + captionH, w: captionW, h: figureH,
       fontSize: figurePt, color: INK, fontFace: FONT, margin: 0,
     });
   });

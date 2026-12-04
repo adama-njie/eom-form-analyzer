@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 383 tests
+npm test           # vitest, 385 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 341 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 343 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -590,7 +590,19 @@ geography.
   at 0.4, so the second line of "Polling stations visited" was drawn
   through the top of the number and the tile read "Polling stations"
   with "visited" struck through a 5. The tile grows, as the legend band
-  does for a legend that needs two rows. The station
+  does for a legend that needs two rows.
+  **And it takes nothing more than those lines.** The tile was a flat
+  1.25in - 1.05 where the tiles wrapped to a second row - plus whatever
+  a second caption line added, with its figure set at the 42pt a
+  percentage page gives a figure that has a slide to itself. The
+  opening form carries seven tiles, so two rows of them stood 2.84in
+  deep and left the three charts below 3.56in of the 6.7in the page
+  has. A tile is now its own text: a caption of however many lines it
+  needs, `TYPE.tileFigure` under it, and a tenth of an inch of air
+  above and below. The caption cannot be set smaller - 20pt is the
+  floor for everything a slide says - so "Polling stations visited"
+  takes two lines in a tile a quarter of the slide wide, and that is
+  what the row costs. The station
   type is a ring with the count and the share on it, because two kinds of
   station are a split of one whole and not two quantities to compare. The
   figures come from `stationsObserved`, `stationTypeQuestion` and

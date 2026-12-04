@@ -251,8 +251,19 @@ export const TYPE = {
   /** Category names along the axis. */
   category: CHART_MIN,
   legend: CHART_MIN,
-  /** A tile's big number. */
+  /** A tile's big number, on a page that is nothing but the figure. */
   figure: 42,
+  /*
+   * A coverage tile's own number.
+   *
+   * The percentage pages set a figure at 42pt and give it a slide to
+   * itself; the front page sets seven of them and gives the three
+   * charts below whatever is left. At 42 a tile stood 1.35in deep, so
+   * two rows of them took 2.84in of the 6.7in the page has. Still the
+   * largest type on the slide, and the row gives the charts back half
+   * an inch.
+   */
+  tileFigure: 32,
   /** A tile's caption. */
   figureLabel: MIN,
   body: MIN,
