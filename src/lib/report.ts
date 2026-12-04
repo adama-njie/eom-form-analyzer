@@ -42,7 +42,7 @@ import { barChartPng, meanBarsPng, stackedByAreaPng, wordCloudPng } from './char
 import { wordFrequencies } from './text';
 import { updatedStamp } from './period';
 import { mapPng } from './mapImage';
-import { describe, describeFinding, executiveSummary } from './narrative';
+import { describe, describeFinding, executiveSummary, readingBase } from './narrative';
 import { JUDGED, answerHead, colourFor, fillsFor } from './pptx';
 import { ACCENT_DEEP, CAT, FLAG, INK, MUTED } from './theme';
 import {
@@ -285,7 +285,7 @@ export async function buildReport(
     children.push(chartParagraph(meanBarsPng(turnout.points, `#${ACCENT_DEEP}`)));
     children.push(
       caption(
-        `Figure ${figure}. Mean share of each station's list that had voted, by the hour the reading was taken, from ${turnout.readings} readings.`,
+        `Figure ${figure}. Mean share of each station's list that had voted, by the hour the reading was taken, ${readingBase(turnout)}.`,
       ),
     );
     figure += 1;

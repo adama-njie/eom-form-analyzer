@@ -50,6 +50,7 @@ import { wordFrequencies } from '@/lib/text';
 import { downloadCsv, exportAllTables } from '@/lib/export';
 import { answerHead, exportPptx } from '@/lib/pptx';
 import { exportReport } from '@/lib/report';
+import { readingBase } from '@/lib/narrative';
 import MapTab from '@/components/MapTab';
 import ExportDialog, { type ExportKind } from '@/components/ExportDialog';
 import PrintView from '@/components/PrintView';
@@ -829,8 +830,8 @@ function Overview({
         <section className="card">
           <h2>Turnout through the day</h2>
           <p className="muted small">
-            Mean share of each station&rsquo;s list that had voted, by the hour the reading was
-            taken. {turnout.readings} readings, on arrival and on departure.
+            Mean share of each station&rsquo;s list that had voted, by the hour the observer
+            left, {readingBase(turnout)}.
           </p>
           <MeanBars rows={turnout.points} />
         </section>
@@ -995,6 +996,15 @@ function QuestionCard({
       )}
 
       {b.percent && <PercentPanel p={b.percent} division={dataset.division} />}
+
+      {/* A share summed from counts carries the mean of the count too: the
+          share is true of the whole deployment and says nothing about one
+          polling station. The deck's own strip writes the same figure. */}
+      {b.percent?.counted && countAverage(q, b) && (
+        <p className="muted small">
+          Mean {countLabel(countAverage(q, b)!.mean)} per report.
+        </p>
+      )}
 
       {q.kind === 'numeric' && !b.percent && b.numeric && (
         <>

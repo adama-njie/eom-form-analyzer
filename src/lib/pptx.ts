@@ -33,6 +33,7 @@ import {
   teamReports,
   blockPresence,
   countAverage,
+  partLabel,
   countLabel,
   placeHead,
   stationQuestion,
@@ -103,6 +104,7 @@ import {
   type ExportSelection,
 } from './selection';
 import { NON_ANSWERS, splitBase, type Question } from './schema';
+import { readingBase } from './narrative';
 
 /**
  * Export the analysis as a PowerPoint deck.
@@ -762,7 +764,7 @@ function addTurnoutSlide(
   const top = heading(
     s,
     'Turnout through the day',
-    `Mean share of each station's list that had voted, from ${t.readings} readings.`,
+    `Mean share of each station's list that had voted, ${readingBase(t)}.`,
   );
 
   s.addChart(
@@ -1775,7 +1777,19 @@ export function questionFigures(
     // is true of nowhere, and unexplained it is the figure this tool
     // exists not to print.
     if (avg.outlier) out.push(['Highest answer', avg.highest.toLocaleString('en-GB')]);
-    out.push(['Total counted', avg.total.toLocaleString('en-GB')]);
+    /*
+     * And the total, named by what was counted where the page already
+     * carries a second one.
+     *
+     * A share of a parent count writes the whole over each column -
+     * 110 polling staff - so "Total counted 50" under it is two totals
+     * and nothing to tell a reader which is which. The legend beside
+     * it says "Female", so the caption does too.
+     */
+    out.push([
+      b.percent?.counted ? `Total ${partLabel(q).toLowerCase()}` : 'Total counted',
+      avg.total.toLocaleString('en-GB'),
+    ]);
   }
 
   return out;

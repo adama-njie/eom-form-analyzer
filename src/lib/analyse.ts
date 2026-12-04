@@ -1311,14 +1311,22 @@ export interface CountAverage {
  * Only for a question that asks how many of something there are. A
  * number can be an identifier - a station's own number is numeric and
  * averaging it is nonsense - so the wording has to name a count, and a
- * question the tool has already worked out as a share of something
- * else keeps that figure rather than gaining a second one.
+ * question the form asks as a rate keeps the figure it was asked for
+ * rather than gaining a second one.
+ *
+ * A count the form asks as part of another count keeps both. "E.1.1
+ * How many of the polling staff are female" is drawn as a share of the
+ * staff observed - 45% of 110 - and the mission's next question is the
+ * one the share cannot answer: how many women were standing in a
+ * polling station. The answers behind it are headcounts an observer
+ * took, so they average exactly as any other count does.
  */
 const COUNTS_THINGS = /how many|number of/i;
 
 export function countAverage(question: Question, breakdown: Breakdown): CountAverage | null {
   if (question.kind !== 'numeric') return null;
-  if (isPercentageQuestion(question) || breakdown.percent) return null;
+  if (isPercentageQuestion(question)) return null;
+  if (breakdown.percent && !breakdown.percent.counted) return null;
   if (!COUNTS_THINGS.test(question.label)) return null;
   const n = breakdown.numeric;
   if (!n || n.n === 0) return null;
@@ -2084,6 +2092,17 @@ export interface Turnout {
   points: GroupMean[];
   /** How many readings went into the curve. */
   readings: number;
+  /**
+   * How many reports it could have been drawn from.
+   *
+   * A reading needs both a departure count and that station's own list
+   * total, and a station whose count is larger than its list is dropped
+   * rather than drawn above 100%. So the curve often rests on fewer
+   * reports than the export holds, and every line that writes the
+   * readings writes this beside them: "26 readings" under a front page
+   * saying 29 stations visited is a gap a reader is left to guess at.
+   */
+  reports: number;
   /** The question the readings were divided by. */
   register: Question;
 }
@@ -2117,16 +2136,29 @@ export function turnoutByHour(dataset: Dataset, rowFilter?: boolean[]): Turnout 
 
   const byHour = new Map<string, number[]>();
   let n = 0;
+  let reports = 0;
   dataset.table.rows.forEach((row, i) => {
     if (rowFilter && !rowFilter[i]) return;
+    reports += 1;
     const listed = Number(clean(row[registerCol] ?? ''));
     if (!Number.isFinite(listed) || listed <= 0) return;
     for (const r of readings) {
       const col = r.count.columns[0];
       if (col === undefined) continue;
-      const voted = Number(clean(row[col] ?? ''));
+      /*
+       * A blank is not a nought.
+       *
+       * `Number('')` is 0, so a report that left the departure count
+       * empty was drawn as a station where nobody had voted by the
+       * time the observer left - and the hour it was filed under came
+       * down to meet it. A station that was not counted and a station
+       * where nothing had happened are different results, and only one
+       * of them is in the file.
+       */
+      const cell = clean(row[col] ?? '');
+      const voted = Number(cell);
       const hour = answersFor(r.time, row)[0];
-      if (!hour || !Number.isFinite(voted) || voted < 0) continue;
+      if (!hour || cell === '' || !Number.isFinite(voted) || voted < 0) continue;
       const pct = (voted / listed) * 100;
       if (pct > 100) continue;
       byHour.set(hour, [...(byHour.get(hour) ?? []), pct]);
@@ -2142,7 +2174,7 @@ export function turnoutByHour(dataset: Dataset, rowFilter?: boolean[]): Turnout 
       mean: xs.reduce((a, b) => a + b, 0) / xs.length,
       n: xs.length,
     }));
-  return { points, readings: n, register };
+  return { points, readings: n, reports, register };
 }
 
 /** One report that rated something at the worse end of its scale. */
@@ -2708,10 +2740,21 @@ export function placeHead(question: Question | null): string {
 /**
  * How many polling stations the reports came from.
  *
- * Distinct stations, not reports: two observers at one station on the same
- * day is one station observed, and a coverage figure that counted it twice
- * would overstate the deployment. The station's number is preferred to its
- * name, because two villages can name a school the same thing.
+ * One report that names a station is one station visited.
+ *
+ * It was the count of distinct numbers, on the argument that two
+ * observers at one station is one station observed. But a station number
+ * is typed, and two reports carrying "121212" are two teams in two
+ * places far more often than they are one station counted twice: the
+ * opening form holds exactly that pair, and read as one station it
+ * reported a deployment of 39 where 40 forms had been filled in.
+ * Whether two records are the same report is a question about every
+ * other field of them and about the minutes between two submissions,
+ * and the mission has its own tool for it. This figure must not answer
+ * it from the number alone.
+ *
+ * A report that names no station is not counted: the answer is the only
+ * evidence there is that a station was visited.
  */
 export function stationsObserved(dataset: Dataset, rowFilter?: boolean[]): number | null {
   const named = (what: RegExp) =>
@@ -2724,13 +2767,12 @@ export function stationsObserved(dataset: Dataset, rowFilter?: boolean[]): numbe
   const q = named(/\b(number|code)\b/i) ?? named(/\bname\b/i);
   if (!q) return null;
 
-  const seen = new Set<string>();
+  let visits = 0;
   dataset.table.rows.forEach((row, i) => {
     if (rowFilter && !rowFilter[i]) return;
-    const v = answersFor(q, row)[0];
-    if (v) seen.add(v.toLowerCase());
+    if (answersFor(q, row)[0]) visits += 1;
   });
-  return seen.size > 0 ? seen.size : null;
+  return visits > 0 ? visits : null;
 }
 
 /**

@@ -82,6 +82,27 @@ describe('a question that counts something', () => {
     ]);
   });
 
+  it('states the mean of a count the form asks as part of another count', () => {
+    /*
+     * "E.1.1 How many of the polling staff are female" is drawn as a
+     * share of the staff observed - 11 of 25 - and the share is true of
+     * the whole deployment and says nothing about one polling station.
+     * How many women were standing in one is the mission's next
+     * question, and the answers behind the share are headcounts. The
+     * total is named for what it counts, because the page already
+     * writes the whole over every column.
+     */
+    const ds = staffed();
+    const qq = ds.questions.find((x) => x.code === 'E.1.1')!;
+    const b = analyse(ds, qq);
+    expect(b.percent?.counted).toEqual({ part: 11, whole: 25 });
+    expect(countAverage(qq, b)!.mean).toBeCloseTo(11 / 5);
+    expect(questionFigures(ds, qq, b, undefined)).toEqual([
+      ['Mean per report', '2.2'],
+      ['Total female', '11'],
+    ]);
+  });
+
   it('says nothing of the sort about a question asked as a percentage', () => {
     // A mean of the estimates is what that question already draws, and
     // summing them would total nothing that exists.
@@ -91,6 +112,19 @@ describe('a question that counts something', () => {
     expect(questionFigures(ds, qq, analyse(ds, qq), undefined)).toEqual([]);
   });
 });
+
+/** A form that counts the staff, and the women among them. */
+function staffed(): ReturnType<typeof buildDataset> {
+  const table = toTable([
+    ['A.2 Region', 'E.1 How many polling staff members are present', 'E.1.1 How many of the polling staff are female'],
+    ['Banjul', '5', '2'],
+    ['Banjul', '5', '3'],
+    ['Kanifing', '4', '1'],
+    ['Kanifing', '6', '4'],
+    ['Brikama', '5', '1'],
+  ]);
+  return buildDataset(table, inferSchema(table));
+}
 
 describe('a count one report wrote most of', () => {
   it('prints the answer that set the mean beside it', () => {

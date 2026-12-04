@@ -152,11 +152,18 @@ describe('the coverage slide', () => {
   });
 
   it('counts the stations and the reports where they differ', async () => {
-    const twice = [
+    /*
+     * A report that names no station: the station is what this figure
+     * is read off, so that report is a report and not a visit. Two
+     * reports carrying one station number are two visits - which of
+     * them are the same report is a question about every other field
+     * of them, and the mission has its own tool for it.
+     */
+    const unnamed = [
       ...ROWS,
-      ['STO', 'Basse', 'BA-006', 'Rural', 'No', '600', 'No', clock(16), '380', '', '4'],
+      ['STO', 'Basse', '', 'Rural', 'No', '600', 'No', clock(16), '380', '', '4'],
     ];
-    const texts = await slides(twice);
+    const texts = await slides(unnamed);
     expect(texts[1]).toContain('Polling stations visited');
     expect(texts[1]).toContain('>Reports<');
   });

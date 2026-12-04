@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 385 tests
+npm test           # vitest, 387 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 343 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 345 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -440,6 +440,21 @@ geography.
   reading taken against a clock time, so "people who voted with a duty
   certificate" stays the count it is. The voter list itself also stays a
   count, because summing it is a real figure.
+  **And the curve says how many of the reports it rests on.** A reading
+  needs the departure count, the hour it was taken and that station's
+  own list total, and a station whose count is larger than its list is
+  dropped rather than drawn above 100%, so the curve is often drawn
+  from fewer reports than the export holds: "from 26 readings" under a
+  front page saying 29 stations visited is a gap the reader is left to
+  guess at. `readingBase` writes it - "from 26 of 29 reports", and
+  "from 29 readings" where every report gave one - and the deck, the
+  Word report and the dashboard all say it.
+  **A blank is not a nought.** `Number('')` is 0, so a report that left
+  the departure count empty was drawn as a station where nobody had
+  voted by the time the observer left, and the hour it was filed under
+  came down to meet it. A station that was not counted and a station
+  where nothing had happened are different results, and only one of
+  them is in the file.
 - **A campaign is read day by day.** `byCampaignDay` and
   `addCampaignDaySlide`: a column per day of the campaign, segmented
   by how big the event was - "B.7 Estimated number of participants" -
@@ -485,6 +500,14 @@ geography.
   or names what it is a part of ("of the polling staff") in a word the
   parent used too. "How many of the party agents were accredited" under
   "How many citizen observers are present" is not a part of it.
+  **And the mean of the count beside it.** The share is true of the
+  whole deployment and says nothing about one polling station; how many
+  women were standing in one is the mission's next question, and the
+  answers behind the share are headcounts that average like any other
+  count. `countAverage` therefore takes a counted share, where it still
+  refuses a question the form asks as a rate, and the strip's total is
+  named for what it counts - "Total female", not "Total counted" -
+  because the page already writes the whole over every column.
   **Summed, not averaged**, which is where it parts company with
   `percentageOf` and `shareOfRegister`: those average a per-report
   share because the reports hold estimates, and because summing over
@@ -553,11 +576,21 @@ geography.
   Where the form scores nothing there is no rating to open on, and the
   count of teams keeps the row full. The first tile is the count of
   reports, named for the stations where a form is filled in once per
-  station, which is what a briefing opens on; where two observers filed
-  from one station the two figures differ and both are shown. Distinct stations, not reports: two observers at one
-  station is one station observed - and where that comes to the same
-  number as the reports, which it does on a form filled in once per
-  station, the tile is left off rather than printed twice.
+  station, which is what a briefing opens on.
+  **A report that names a station is a station visited.** It was the
+  count of distinct numbers, on the argument that two observers at one
+  station is one station observed - but a station number is typed, and
+  two reports carrying "121212" are two teams in two places far more
+  often than they are one station counted twice. The opening form holds
+  exactly that pair, and read as one station it reported a deployment
+  of 39 where 40 forms had been filled in. Which records are duplicates
+  of one another is a question about every other field of a report and
+  about the minutes between two submissions, and the mission has its
+  own tool for it; this figure must not answer it from the number
+  alone. A report that names no station is still not a visit - the
+  answer is the only evidence there is - so the two figures can still
+  differ, and where they do both are shown; where they do not, the tile
+  is left off rather than printed twice.
   **A polling station is a stream, and a polling centre is the building
   it stands in**: the IEC numbers a station with five digits of centre
   and one or two of stream, so 020011, 020012 and 020013 are three

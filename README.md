@@ -548,6 +548,26 @@ says nothing about either; the same answer as a share of that station's list is 
 That applies to the readings alone, so a count of duty-certificate voters stays a count,
 and so does the voter list itself, because summing it is a real figure.
 
+The curve says how many of the reports it rests on. A reading needs three things - the
+departure count, the hour it was taken and that station's own list total - and a station
+whose count is larger than its list is dropped rather than drawn above 100%, so the curve
+is often drawn from fewer reports than the export holds. "From 26 readings" under a front
+page saying 29 stations visited is a gap the reader is left to guess at, so the line now
+reads "from 26 of 29 reports" where the two differ. One of those three things used to be
+read wrongly: `Number('')` is 0, so a report that left the departure count empty was drawn
+as a station where nobody had voted by the time the observer left, and the hour it was
+filed under came down to meet it. A station that was not counted and a station where
+nothing had happened are different results, and only one of them is in the file.
+
+And the count of stations visited is no longer the count of distinct station numbers. A
+number is typed, and two reports carrying "121212" are two teams in two places far more
+often than they are one station counted twice: the opening form holds exactly that pair,
+and read as one station it reported a deployment of 39 where 40 forms had been filled in.
+Which records are duplicates of one another is a question about every other field of a
+report and about the minutes between two submissions, and the mission has its own tool for
+it. A report that names no station is still not a visit, because the answer is the only
+evidence there is.
+
 The curve is read after section C rather than in the overview. It is an answer the
 observers gave as they left - section I on the Gambian form - and the mission reads the
 conditions at the station before the arithmetic of the day; a deck whose questions include

@@ -16,6 +16,7 @@ import {
 } from './analyse';
 import { inferSchema, toTable } from './schema';
 import { buildDeck } from './pptx';
+import { readingBase } from './narrative';
 import { defaultSelection } from './selection';
 
 /**
@@ -53,7 +54,8 @@ const ROWS = [
   ['STO', at(9), at(16), 'Banjul', 'Banjul Central', '', 'Box Bar Hall', 'BA-002', 'Urban', '800', '160', '0', '480', '', '4'],
   ['LTO', at(7, 50), at(13, 20), 'Kanifing', '', 'Serekunda West', 'Latrikunda Centre', 'KA-003', 'Urban', '500', '50', '1', '200', '', '2'],
   ['LTO', at(9, 15), at(16, 40), 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', 'KA-004', 'Rural', '400', '80', '0', '240', '', '3'],
-  // The same station visited twice, which is one station observed.
+  // The same number typed twice, which is two visits: whether the two
+  // are one report is a question about the rest of their fields.
   ['STO', at(13, 5), at(16, 5), 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', 'KA-004', 'Rural', '400', '200', '0', '260', '', '4'],
 ];
 
@@ -174,6 +176,31 @@ describe('turnout', () => {
     expect(analyse(ds, q('D.2')).percent?.mean).toBeCloseTo(p.mean, 5);
   });
 
+  it('says how many of the reports the curve rests on', () => {
+    /*
+     * A reading needs a departure count, the hour it was taken and the
+     * station's own list total, so the curve is drawn from fewer
+     * reports than the export holds - and "from 5 readings" under a
+     * front page saying 6 stations visited is a gap the reader is left
+     * to guess at.
+     */
+    const t = turnoutByHour(form())!;
+    expect(t.reports).toBe(5);
+    expect(readingBase(t)).toBe('from 5 readings');
+    // A sixth report that never gave the departure count. A blank is
+    // not a nought: counted as one it would draw a station where
+    // nobody had voted at three in the afternoon.
+    const short = [
+      ...ROWS,
+      ['STO', at(8), at(15), 'Banjul', 'Banjul South', '', 'Half Die', 'BA-009', 'Urban', '600', '60', '0', '', '', '3'],
+    ];
+    const table = toTable([HEADER, ...short]);
+    const t2 = turnoutByHour(buildDataset(table, inferSchema(table)))!;
+    expect(t2.readings).toBe(5);
+    expect(t2.reports).toBe(6);
+    expect(readingBase(t2)).toBe('from 5 of 6 reports');
+  });
+
   it('leaves the list itself as a count, which is what it is', () => {
     const b = analyse(form(), q('D.1'));
     expect(b.percent).toBeUndefined();
@@ -194,7 +221,8 @@ const NUMBERED = [
   ['STO', '', '', 'Banjul', 'Banjul South', '', 'Crab Island School', '020012', 'Urban', '', '', '', '', '', '3'],
   ['STO', '', '', 'Banjul', 'Banjul South', '', 'Crab island school', '020013', 'Urban', '', '', '', '', '', '4'],
   ['LTO', '', '', 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', '031021', 'Rural', '', '', '', '', '', '3'],
-  // The same station visited twice, which is one station observed.
+  // The same number typed twice, which is two visits: whether the two
+  // are one report is a question about the rest of their fields.
   ['LTO', '', '', 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', '031021', 'Rural', '', '', '', '', '', '4'],
   // A centre of ten streams or more, so the stream is two digits.
   ['LTO', '', '', 'Kanifing', '', 'Bakau', 'Bakau Lower Basic', '0310210', 'Rural', '', '', '', '', '', '3'],
@@ -214,10 +242,12 @@ describe('polling centres, and the stations inside them', () => {
   });
 
   it('counts the centres a team walked and the stations it observed', () => {
-    // Two centres - one school and one - and five distinct streams
-    // between them, one of which two observers filed from.
+    // Two centres - one school and one - and six visits between them,
+    // two of them to a stream that was filed on twice. The number says
+    // which building a report came from; whether two reports are one
+    // report is not a question a station number can answer.
     expect(centresObserved(numbered())).toBe(2);
-    expect(stationsObserved(numbered())).toBe(5);
+    expect(stationsObserved(numbered())).toBe(6);
   });
 
   it('counts the centre off the number and never off the typed name', () => {
@@ -271,8 +301,8 @@ describe('polling centres, and the stations inside them', () => {
 });
 
 describe('the figures a coverage page carries', () => {
-  it('counts stations, not reports', () => {
-    expect(stationsObserved(form())).toBe(4);
+  it('counts a station for every report that names one', () => {
+    expect(stationsObserved(form())).toBe(5);
   });
 
   it('finds what kind of place was observed', () => {

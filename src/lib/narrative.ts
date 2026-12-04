@@ -11,7 +11,7 @@
  * of an election observation finding would be worse than none.
  */
 
-import type { Breakdown, Dataset, Finding } from './analyse';
+import type { Breakdown, Dataset, Finding, Turnout } from './analyse';
 import {
   analyse,
   basisLine,
@@ -34,6 +34,22 @@ function list(items: string[], conjunction = 'and'): string {
   if (items.length === 0) return '';
   if (items.length === 1) return items[0]!;
   return `${items.slice(0, -1).join(', ')} ${conjunction} ${items[items.length - 1]}`;
+}
+
+/**
+ * What the turnout curve rests on.
+ *
+ * A reading needs the departure count, the hour it was taken and that
+ * station's own list total, so the curve is often drawn from fewer
+ * reports than the export holds - and "from 26 readings" under a front
+ * page saying 29 stations visited is a gap the reader is left to guess
+ * at. Where every report gave one, the base says nothing the count has
+ * not already said and is left off.
+ */
+export function readingBase(t: Turnout): string {
+  return t.readings < t.reports
+    ? `from ${t.readings} of ${t.reports} reports`
+    : `from ${t.readings} readings`;
 }
 
 /** One or two sentences describing a single question's result. */
@@ -80,6 +96,20 @@ export function describe(
       sentences.push(
         `By ${area}, the highest was ${t.label} at ${meanLabel(t.mean)}%.`,
       );
+    }
+    /*
+     * And the mean of the count itself, where the share was summed from
+     * counts rather than averaged from estimates.
+     *
+     * "45% of the polling staff observed were women" is true of the
+     * whole deployment and says nothing about a polling station; how
+     * many women were standing in one is the mission's next question,
+     * and the answers behind the share are headcounts that can be
+     * averaged. See `countAverage`.
+     */
+    const counted = countAverage(q, b);
+    if (counted) {
+      sentences.push(`The mean is ${countLabel(counted.mean)} per report.`);
     }
     return sentences.join(' ');
   }
