@@ -1029,10 +1029,15 @@ geography.
   never wrapped - which it can do because that page states its plot
   area rather than letting PowerPoint fit it, so where every segment
   lands is known. The tick-box page already wrote its counts this way
-  and for the same reason. The type is still 12 and still white on a
-  filled mark, the highest contrast on the slide; a segment too short to
-  hold a line of it goes without its figure rather than printing one
-  across its neighbour.
+  and for the same reason. The type is 12 on every segment, every panel
+  and every form - `fitsSegment`, which decides only whether a figure is
+  written and never how large. Sizing each one to its own segment was
+  tried: the national column came out at 20 against 15 in a panel of
+  eight, and one page wrote the same kind of number three sizes, which
+  the briefing team reads across the four forms. White on a filled mark,
+  the highest contrast on the slide; a segment too short to hold a line
+  of it goes without its figure rather than printing one across its
+  neighbour.
 - **A mean score is written to one decimal place.** `scoreLabel`, in the
   deck, on the dashboard, in the Word report and in its sentences. Two
   decimals said more than the scale knows: a mean of 3.44 out of 4 is

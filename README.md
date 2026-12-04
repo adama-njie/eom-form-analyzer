@@ -186,15 +186,14 @@ same statement says where each segment of each column is drawn, so the figure is
 box of the slide placed on it - one line, never wrapped, and never dropped by a chart that
 thought it had no room. The tick-box page had already gone this way with its counts.
 
-Once the tool writes them, twelve points stops being a floor set by what PowerPoint would
-not wrap and becomes what it always should have been: the smallest a figure is allowed to
-be. Each share is set as large as its own segment will take - twenty points in the
-national column, which is as large as anything on a slide goes, and fifteen in a panel of
-eight - measured against the column plus the gap beside it, because the figures are
-centred a column apart and cannot meet. Width only ever decides how large: sized strictly
-to the column, a panel of eight came out at eleven and a half points, under the floor, and
-every figure on the panel disappeared. Height decides whether: a segment too short to hold
-a line of type goes without its figure, because two figures on top of one another are
+Every share is written at twelve points, on every panel and every form. Setting each one
+as large as its own segment would take was tried, and the national column came out at
+twenty against fifteen in a panel of eight: one page then wrote the same kind of number
+three different sizes, and the briefing team reads these pages across the four forms. The
+box the figure is centred in is the column plus the gap beside it, because the figures
+stand a column apart and cannot meet, and it is never wrapped, so that is room the figure
+may use rather than a limit on it. Height is the one condition: a segment too short to
+hold a line of type goes without its figure, because two figures on top of one another are
 worse than one missing, and the exported table has every one of them.
 
 Where the floor and the available space conflict, the space gives way: a question

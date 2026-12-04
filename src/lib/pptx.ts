@@ -77,7 +77,6 @@ import {
   FONT,
   HEADER_BLUE,
   INK,
-  MIN,
   MUTED,
   ON_FILL,
   PANEL,
@@ -1818,40 +1817,22 @@ function plotWOf(w: number, inset: number): number {
   return w * (1 - inset);
 }
 
-/** How wide a figure is at 1pt, in points. Arial, which the deck is set in. */
-function figureWidth(text: string): number {
-  return [...text].reduce((w, c) => w + (c === '%' ? 0.889 : 0.556), 0);
-}
-
 /*
- * How large a figure written on a segment may be set.
+ * Whether a segment can carry a figure at all.
  *
- * As large as the segment will take, which is the point of writing it
- * here rather than leaving it to PowerPoint: at a flat 12pt - the floor
- * a data label had to live at - the shares were the smallest thing on a
- * page whose columns are four inches tall, and a briefing read from the
- * back of a room could not make them out. The national column is an
- * inch and a half wide and takes 20pt, which is as large as anything on
- * a slide goes; a column one of eight takes 15. Nothing is set larger
- * than `MIN`, because a figure bigger than the heading over it is not
- * emphasis but noise.
+ * Every share on the page is written at `TYPE.dataLabel`, which is the
+ * floor a figure on a slide lives at and the size every other form was
+ * already printing. Set to what each segment would take, the national
+ * column came out at 20pt beside a panel of eight at 15 and the same
+ * kind of number was three sizes on one page; the briefing team reads
+ * these pages across the forms, so the figure is one size everywhere.
  *
- * Width is what the figure may have, and not a condition of drawing it.
- * Sized strictly to the column, a panel of eight came to 11.5pt, which
- * is under the floor, and every figure on it vanished - so the page
- * went from shares too small to read to no shares at all. Under the
- * floor the figure is set at the floor and allowed to run into the gap
- * beside its column, which is what it did when PowerPoint wrote it.
- *
- * Height is a condition: a segment of 4% is a tenth of an inch tall
- * whatever the column's width, and a figure taller than its own segment
- * is written across the answers either side of it.
+ * Height is the one condition: a segment of 4% is a tenth of an inch
+ * tall whatever the column's width, and a figure taller than its own
+ * segment is written across the answers either side of it.
  */
-function figureSize(text: string, w: number, h: number): number | null {
-  const byHeight = (h * 72) / 1.5;
-  if (byHeight < TYPE.dataLabel) return null;
-  const byWidth = (w * 72) / figureWidth(text);
-  return Math.floor(Math.max(TYPE.dataLabel, Math.min(MIN, byWidth, byHeight)));
+function fitsSegment(h: number): boolean {
+  return (h * 72) / 1.5 >= TYPE.dataLabel;
 }
 
 /*
@@ -1888,13 +1869,12 @@ function drawShareValues(
 ): void {
   const slot = plot.w / panel.groups.length;
   /*
-   * The figure may use the gap beside its column as well as the column.
+   * The figure's box is the column and a little of the gap beside it.
    *
    * The columns stand a gap apart - two fifths of a column - and a
-   * figure centred on one of them has half of each gap to spill into
-   * before it meets the figure on the next. Measured against the column
-   * alone, "19%" on a panel of eight came out at the floor; measured
-   * against the room it actually has, it is set at 15 and reads.
+   * figure centred on one of them has half of each gap on either side
+   * before it meets the figure on the next. The box is never wrapped,
+   * so this is the room the figure may use, not a limit on it.
    */
   const room = slot * 0.95;
   panel.groups.forEach((g, j) => {
@@ -1910,11 +1890,11 @@ function drawShareValues(
       const segTop = plot.y + plot.h - ((below + value) / whole) * plot.h;
       below += value;
       if (value <= 0) return;
-      const pt = figureSize(`${value}%`, room, segH);
-      // A segment too short for the smallest the figure goes is left
-      // without one: two figures on top of one another are worse than
-      // one missing, and the exported table has every one of them.
-      if (pt === null) return;
+      // A segment too short to hold a line of it is left without a
+      // figure: two figures on top of one another are worse than one
+      // missing, and the exported table has every one of them.
+      if (!fitsSegment(segH)) return;
+      const pt = TYPE.dataLabel;
       const lineH = (pt * 1.5) / 72;
       slide.addText(`${value}%`, {
         ...place(

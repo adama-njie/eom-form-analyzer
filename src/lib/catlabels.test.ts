@@ -5,7 +5,7 @@ import { buildDeck } from './pptx';
 import { inferSchema, toTable } from './schema';
 import { defaultSelection, questionKey } from './selection';
 import { CONTENT } from './layout';
-import { LABEL_MIN, MIN, TYPE } from './theme';
+import { LABEL_MIN, TYPE } from './theme';
 
 /*
  * The 2026 campaign is contested by eight parties, and the mission observes
@@ -204,22 +204,18 @@ describe('the share on a 100% stacked column', () => {
     }
   });
 
-  it('is set as large as its own segment will take', async () => {
+  it('is the same size on every panel and every form', async () => {
     const { slides } = await partsFor(PARTIES, AREAS, () => 'No');
     const page = slides.find((x) => x.includes('<a:t>By party</a:t>'))!;
-    // The national column is an inch and a half of slide, so its figure
-    // goes up to the size everything else on a slide is set at. Left to
-    // PowerPoint every one of these was 12pt, which is the smallest
-    // thing on a page of four-inch columns.
+    // Sized to what each segment would take, the national column came
+    // out at 20pt beside a panel of eight at 15, and one page wrote the
+    // same kind of number three sizes.
     const sizes = page
       .split('<a:r>')
       .filter((run) => run.includes('<a:t>100%</a:t>'))
       .map((run) => Number(/sz="(\d+)"/.exec(run)?.[1] ?? 0));
     expect(sizes.length, 'the figures are on the page').toBeGreaterThan(0);
-    expect(Math.max(...sizes), 'the national column carries the largest').toBe(MIN * 100);
-    // And a column one of eight is narrower, so its own figure is
-    // smaller - but never under the floor, where it would be dropped.
-    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(LABEL_MIN * 100);
+    expect([...new Set(sizes)]).toEqual([LABEL_MIN * 100]);
   });
 
   it('is on every segment the column has room for', async () => {
