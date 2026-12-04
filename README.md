@@ -186,15 +186,31 @@ same statement says where each segment of each column is drawn, so the figure is
 box of the slide placed on it - one line, never wrapped, and never dropped by a chart that
 thought it had no room. The tick-box page had already gone this way with its counts.
 
-Every share is written at twelve points, on every panel and every form. Setting each one
-as large as its own segment would take was tried, and the national column came out at
-twenty against fifteen in a panel of eight: one page then wrote the same kind of number
-three different sizes, and the briefing team reads these pages across the four forms. The
-box the figure is centred in is the column plus the gap beside it, because the figures
-stand a column apart and cannot meet, and it is never wrapped, so that is room the figure
-may use rather than a limit on it. Height is the one condition: a segment too short to
-hold a line of type goes without its figure, because two figures on top of one another are
-worse than one missing, and the exported table has every one of them.
+Every share is written at twelve points wherever its column has room for twelve points.
+Setting each one as large as its own segment would take was tried, and the national column
+came out at twenty against fifteen in a panel of eight: one page then wrote the same kind
+of number three different sizes, and the briefing team reads these pages across the four
+forms. But a flat twelve had the opposite fault. Eight parties beside eight areas leave a
+column a third of an inch wide, and "100%" at twelve points is four tenths of an inch, so
+the figure ran off both ends of its column onto the paper - and the figure is white, so
+what fell outside the column was not small print but no print at all. The page read as
+though every figure in the panel had slipped sideways. So the panel's widest figure sets
+the size for the whole panel, stepped down until it sits on its column whole and stopping
+at nine points, below which a projector loses it and the panel goes without its figures
+instead. One size to a panel, because a figure sized to its own text would write "100%"
+smaller than the "19%" below it, which says something about the quantity that the quantity
+did not say.
+
+The box is the column itself and not the slot - the column plus the gap beside it - since
+the part of a white figure that overhangs its column is drawn on the paper and cannot be
+seen. Centring it needed the two renderers to agree on where the columns were: PowerPoint
+draws a stated plot width centred in its frame whatever x it is given, LibreOffice honours
+the x, and a figure placed against one reading sat off its column in the other. Stated
+symmetrically - half the inset either side - the two readings are the same rectangle, and
+the gap between columns was narrowed from two fifths of a column to a quarter for the room
+it gives the figure. Height is the other condition: a segment too short to hold a line of
+type goes without its figure, because two figures on top of one another are worse than one
+missing, and the exported table has every one of them.
 
 Where the floor and the available space conflict, the space gives way: a question
 whose title will not fit a half-width column at 24pt is given the whole slide
@@ -823,7 +839,11 @@ twentieth, without a number being read. The questions' own pages still follow. W
 two questions comparable is their scale and not the answers that happened to be given: a
 question answered No on every report has an answer set of one, and keyed on that it would
 be split onto a chart of its own - which is exactly the question a reader wants in the row
-above the others.
+above the others. The page carries no heading: every row on it is named by its own code,
+so "Section F" above them says what the page has already said, and the room it took is the
+rows' instead. The coverage page lost its heading for the same reason - "Polling stations
+visited", "Reports" and "Constituencies" are written on the tiles, and a word reading
+"Coverage" over them spent the top of the briefing's first page on a label.
 
 **The teams are a chart per team type.** The form asks for the team number once per team
 type, so the columns are the types and the answers inside them are the teams. Read as one

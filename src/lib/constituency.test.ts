@@ -168,7 +168,7 @@ describe('the deck', () => {
     const zip = await JSZip.loadAsync(buf);
     const slides = Object.keys(zip.files).filter((f) => /ppt\/slides\/slide\d+\.xml$/.test(f));
     const texts = await Promise.all(slides.map((f) => zip.files[f]!.async('string')));
-    const page = texts.find((x) => x.includes('Coverage'))!;
+    const page = texts.find((x) => x.includes('Constituencies'))!;
     // Five constituencies resolved across three areas, of the country's
     // 53. "Westfield" is not one of them, and is not counted as one.
     expect(page).toContain('Constituencies');

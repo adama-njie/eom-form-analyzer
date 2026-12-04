@@ -214,6 +214,23 @@ export const CHART_MIN = 16;
 export const LABEL_MIN = 12;
 
 /**
+ * The smallest a share written on a column may be set.
+ *
+ * The one size in this deck below `LABEL_MIN`, and only for the figure
+ * the shares page writes on a stacked column, because that figure has
+ * the column's own width and nothing else: eight parties across a panel
+ * leave a column a third of an inch wide, and "100%" at 12pt is four
+ * tenths. Set at 12 it ran off both ends of its column, where white
+ * type on white paper is not small print but no print at all - the
+ * briefing team read it as the figure having slipped sideways. Set to
+ * fit, it is centred on its column and whole. Nine points is where a
+ * figure stops being readable on a projector, so a column too narrow
+ * for that goes without its figure rather than carrying one nobody can
+ * read.
+ */
+export const COLUMN_MIN = 9;
+
+/**
  * Type sizes, in points.
  *
  * Taken from the mission's own reference reports and scaled for this deck's

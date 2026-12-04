@@ -5,7 +5,7 @@ import { buildDeck } from './pptx';
 import { inferSchema, toTable } from './schema';
 import { defaultSelection, questionKey } from './selection';
 import { CONTENT } from './layout';
-import { LABEL_MIN, TYPE } from './theme';
+import { COLUMN_MIN, LABEL_MIN, TYPE } from './theme';
 
 /*
  * The 2026 campaign is contested by eight parties, and the mission observes
@@ -204,18 +204,24 @@ describe('the share on a 100% stacked column', () => {
     }
   });
 
-  it('is the same size on every panel and every form', async () => {
+  it('is one size in a panel, and fits the columns of that panel', async () => {
     const { slides } = await partsFor(PARTIES, AREAS, () => 'No');
     const page = slides.find((x) => x.includes('<a:t>By party</a:t>'))!;
-    // Sized to what each segment would take, the national column came
-    // out at 20pt beside a panel of eight at 15, and one page wrote the
-    // same kind of number three sizes.
+    // The panels are drawn in order - the nation, the eight parties,
+    // the eight areas - so the sizes come off the page in that order.
     const sizes = page
       .split('<a:r>')
       .filter((run) => run.includes('<a:t>100%</a:t>'))
       .map((run) => Number(/sz="(\d+)"/.exec(run)?.[1] ?? 0));
     expect(sizes.length, 'the figures are on the page').toBeGreaterThan(0);
-    expect([...new Set(sizes)]).toEqual([LABEL_MIN * 100]);
+    // Sized to its own segment, the national column came out at 20pt
+    // beside a panel of eight at 15; sized to its own text, "100%" came
+    // out smaller than the "19%" beneath it. A panel writes one size.
+    const runs = sizes.filter((pt, i) => pt !== sizes[i - 1]);
+    expect(runs.length, 'a panel writes one size').toBeLessThanOrEqual(3);
+    expect(runs[0], 'the nation has room for a data label').toBe(LABEL_MIN * 100);
+    expect(runs[1], 'eight parties leave a column that has not').toBeLessThan(LABEL_MIN * 100);
+    for (const pt of sizes) expect(pt).toBeGreaterThanOrEqual(COLUMN_MIN * 100);
   });
 
   it('is on every segment the column has room for', async () => {

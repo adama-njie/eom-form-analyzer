@@ -91,7 +91,9 @@ const at = (texts: string[], needle: string) => texts.findIndex((x) => x.include
 describe('the order of the deck', () => {
   it('opens with the overview and then follows the form', async () => {
     const texts = await slides();
-    expect(at(texts, 'Coverage')).toBe(1);
+    // The coverage page carries no heading of its own; the tiles say
+    // what it is, and this form is filled in once per station.
+    expect(at(texts, 'Polling stations visited')).toBe(1);
     expect(at(texts, 'A.0 Team type')).toBe(2);
     // The map of where the reports came from belongs to the question that
     // asks where they came from, so it follows B.1 rather than opening the

@@ -96,10 +96,51 @@ async function charts(): Promise<string[]> {
   );
 }
 
+/**
+ * Each slide with the text of the charts it draws.
+ *
+ * The section's own page carries no heading - the question codes on it
+ * say which section it is - so there is nothing on the slide itself to
+ * find it by. Its questions are on it as a chart's categories, which
+ * are a part of their own, and the question's own page has the same
+ * words as slide text.
+ */
+async function pages(): Promise<string[]> {
+  const ds = form();
+  const deck = buildDeck(ds, undefined, {
+    selection: {
+      ...defaultSelection(ds, 'test'),
+      coverage: false,
+      ratings: false,
+      questions: exportableQuestions(ds).map(questionKey),
+    },
+    includeMaps: false,
+  });
+  const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
+  const zip = await JSZip.loadAsync(buf);
+  const names = Object.keys(zip.files)
+    .filter((f) => /ppt\/slides\/slide\d+\.xml$/.test(f))
+    .sort((a, b) => Number(/(\d+)/.exec(a)![1]) - Number(/(\d+)/.exec(b)![1]));
+  return Promise.all(
+    names.map(async (f) => {
+      const n = /slide(\d+)\.xml/.exec(f)![1]!;
+      const rels = await zip.files[`ppt/slides/_rels/slide${n}.xml.rels`]!.async('string');
+      const charts = [...rels.matchAll(/charts\/(chart\d+\.xml)/g)].map((m) => m[1]!);
+      const parts = await Promise.all(
+        charts.map((c) => zip.files[`ppt/charts/${c}`]!.async('string')),
+      );
+      return parts.join('');
+    }),
+  );
+}
+
 describe('the deck a section makes', () => {
   it('opens a section with the page that holds all of it', async () => {
     const texts = await slides();
-    const page = texts.findIndex((x) => x.includes('Section F'));
+    const drawn = await pages();
+    // The section's page has the question as a chart category; the
+    // question's own page has it as the slide's own title.
+    const page = drawn.findIndex((x) => x.includes('F.1 Is the PS layout'));
     expect(page).toBeGreaterThan(0);
     expect(texts.findIndex((x) => x.includes('F.1 Is the PS layout'))).toBeGreaterThan(page);
   });
@@ -109,7 +150,7 @@ describe('the deck a section makes', () => {
     // chart lower down the slide - which is a chart part rather than text
     // on the slide - names every team that filed.
     const texts = await slides(true);
-    const page = texts.find((x) => x.includes('Coverage'))!;
+    const page = texts.find((x) => x.includes('Reports'))!;
     expect(page).toContain('J.1 good or very good');
     expect(page).not.toContain('>Teams<');
   });

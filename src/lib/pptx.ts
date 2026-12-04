@@ -67,6 +67,7 @@ import {
 import {
   ACCENT,
   ACCENT_DEEP,
+  COLUMN_MIN,
   FLAG,
   RULE,
   BARE,
@@ -394,7 +395,13 @@ function addCoverageSlide(
   filter: boolean[] | undefined,
 ): void {
   const s = pptx.addSlide({ masterName: 'BASE' });
-  const top = heading(s, 'Coverage');
+  /*
+   * No heading. The page is tiles reading "Reports", "Constituencies",
+   * "Teams" and charts headed by what they count, and a word saying
+   * "Coverage" over them names what the reader can already see while
+   * taking three quarters of an inch off the figures.
+   */
+  const top = PAD.top;
 
   /*
    * The figures a briefing opens with, as the reference's own front page
@@ -1744,7 +1751,10 @@ function drawFigureStrip(
  */
 function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
   const s = pptx.addSlide({ masterName: 'BASE' });
-  const top = heading(s, `Section ${o.section}`);
+  // No heading either: every row on the page is named with its own code,
+  // so "Section C" over a page of C.1 to C.8 is a word the rows have
+  // already said, and the bars take the inch instead.
+  const top = PAD.top;
   const rows = topDown(o.rows);
   // The polarity of ten questions at once is not one question's polarity,
   // so the colours are the fixed ones: Yes light, No dark, NA grey, and a
@@ -1805,11 +1815,24 @@ function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
  * Stated here because the figures written on the columns have to know
  * where the columns are, and PowerPoint is told the same number.
  */
-const SHARE_GAP = 0.4;
+const SHARE_GAP = 0.25;
 
-/** Where a panel's plot area starts, inside the chart's own box. */
+/*
+ * Where a panel's plot area starts, inside the chart's own box.
+ *
+ * The room a turned name needs is reserved on both sides, not only on
+ * the left where the name actually hangs, because the two renderers do
+ * not read a one-sided plot area the same way. Asked for a plot 70% of
+ * the frame wide starting 30% in, PowerPoint drew it 70% wide and
+ * centred - 15% in - while LibreOffice started it where it was told,
+ * and the figures this tool writes on the columns were a seventh of a
+ * column to the right of them on the deck as shipped, worst on the
+ * first column and nothing by the last. Stated symmetrically the two
+ * readings are the same rectangle, and it is the one PowerPoint was
+ * drawing anyway.
+ */
 function plotXOf(x: number, w: number, inset: number): number {
-  return x + inset * w;
+  return x + (inset / 2) * w;
 }
 
 /** How wide it is. */
@@ -1817,22 +1840,57 @@ function plotWOf(w: number, inset: number): number {
   return w * (1 - inset);
 }
 
-/*
- * Whether a segment can carry a figure at all.
- *
- * Every share on the page is written at `TYPE.dataLabel`, which is the
- * floor a figure on a slide lives at and the size every other form was
- * already printing. Set to what each segment would take, the national
- * column came out at 20pt beside a panel of eight at 15 and the same
- * kind of number was three sizes on one page; the briefing team reads
- * these pages across the forms, so the figure is one size everywhere.
- *
- * Height is the one condition: a segment of 4% is a tenth of an inch
- * tall whatever the column's width, and a figure taller than its own
- * segment is written across the answers either side of it.
+/** How wide a figure is at 1pt, in points. Arial, which the deck is set in. */
+function figureWidth(text: string): number {
+  return [...text].reduce((w, c) => w + (c === '%' ? 0.889 : 0.556), 0);
+}
+
+/** The widest figure a panel writes. */
+function widestFigure(panel: SharePanel, answers: string[]): string {
+  let widest = '';
+  panel.groups.forEach((g) => {
+    const values = answers.map((_, k) => Math.round(g.counts[k]?.pct ?? 0));
+    if (values.reduce((a, v) => a + v, 0) <= 0) return;
+    values.forEach((v) => {
+      const text = `${v}%`;
+      if (v > 0 && figureWidth(text) > figureWidth(widest)) widest = text;
+    });
+  });
+  return widest;
+}
+
+/**
+ * The largest a panel may set its figures at and keep them on their
+ * columns. A hair inside the column, so a figure never touches an edge.
  */
-function fitsSegment(h: number): boolean {
-  return (h * 72) / 1.5 >= TYPE.dataLabel;
+function columnFit(panel: SharePanel, answers: string[], colW: number): number {
+  const widest = widestFigure(panel, answers);
+  if (widest === '') return 0;
+  return Math.floor((colW * 0.96 * 72) / figureWidth(widest));
+}
+
+/*
+ * The size a panel's figures are set at, or nothing.
+ *
+ * `TYPE.dataLabel` wherever the columns have room for it, which is what
+ * every other figure in the deck is set at and what the briefing team
+ * reads across the four forms. It is the panel's own columns that take
+ * it below that and nothing else: eight parties leave a column a third
+ * of an inch wide, "100%" at 12pt is four tenths, and white type that
+ * runs off the end of its column onto the page is not small print but
+ * no print at all - the briefing team read it as the figure having
+ * slipped sideways.
+ *
+ * The widest figure the panel writes decides it, so a panel sets all
+ * of its figures one size: sized to its own segment, the national
+ * column came out at 20 beside a panel of eight at 15, and sized to
+ * its own text "100%" came out smaller than the "19%" beneath it, both
+ * of which read as a figure saying something the figure did not say.
+ * A panel whose columns cannot hold `COLUMN_MIN` goes without its
+ * figures rather than carrying ones nobody can read.
+ */
+function panelFigureSize(fit: number): number | null {
+  return fit >= COLUMN_MIN ? Math.min(TYPE.dataLabel, fit) : null;
 }
 
 /*
@@ -1866,17 +1924,20 @@ function drawShareValues(
   panel: SharePanel,
   answers: string[],
   plot: { x: number; y: number; w: number; h: number },
+  pt: number | null,
 ): void {
+  if (pt === null) return;
   const slot = plot.w / panel.groups.length;
   /*
-   * The figure's box is the column and a little of the gap beside it.
+   * The figure's box is the column itself, not the slot.
    *
-   * The columns stand a gap apart - two fifths of a column - and a
-   * figure centred on one of them has half of each gap on either side
-   * before it meets the figure on the next. The box is never wrapped,
-   * so this is the room the figure may use, not a limit on it.
+   * A column is its slot less the gap PowerPoint leaves beside it, and
+   * the figure is white: the part of it that overhangs the column is
+   * drawn on the page, where white on white is invisible, so "100%"
+   * centred on a narrow column read as "00%" sitting off to one side.
+   * The box is the column, and `pageFigureSize` sets the type to fit it.
    */
-  const room = slot * 0.95;
+  const room = slot / (1 + SHARE_GAP);
   panel.groups.forEach((g, j) => {
     const values = answers.map((_, k) => Math.round(g.counts[k]?.pct ?? 0));
     const whole = values.reduce((a, v) => a + v, 0);
@@ -1893,9 +1954,8 @@ function drawShareValues(
       // A segment too short to hold a line of it is left without a
       // figure: two figures on top of one another are worse than one
       // missing, and the exported table has every one of them.
-      if (!fitsSegment(segH)) return;
-      const pt = TYPE.dataLabel;
       const lineH = (pt * 1.5) / 72;
+      if (segH < lineH) return;
       slide.addText(`${value}%`, {
         ...place(
           { x: centre - room / 2, y: segTop + segH / 2 - lineH / 2, w: room, h: lineH },
@@ -1978,6 +2038,22 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
   const frameH = PAD.bottom - legendH - frameY;
   const plotH = frameH - baseH - Math.max(...bands.map((b) => b.height));
 
+  /*
+   * Room for a turned name, which runs as far to the left of its own
+   * tick as it runs below it. With the plot area set by hand there is
+   * nothing to push it inwards, so the first name in a panel of seven
+   * was cut off at the edge of the chart. Reserved on both sides, for
+   * the reason `plotXOf` gives.
+   */
+  const insets = shares.panels.map((panel, i) => {
+    const band = bands[i]!;
+    const slot = widths[i]! / panel.groups.length;
+    return band.rotate === 0 ? 0 : Math.min(0.3, Math.max(0, band.height - slot / 2) / widths[i]!);
+  });
+  /** The width of one column in a panel, which is its slot less the gap. */
+  const columnOf = (i: number) =>
+    plotWOf(widths[i]!, insets[i]!) / shares.panels[i]!.groups.length / (1 + SHARE_GAP);
+
   let x = PAD.x;
   shares.panels.forEach((panel, i) => {
     const w = widths[i]!;
@@ -1988,14 +2064,7 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
       align: 'center', valign: 'middle',
     });
 
-    /*
-     * Room at the left for a turned name, which runs as far to the left
-     * of its own tick as it runs below it. With the plot area set by
-     * hand there is nothing to push it inwards, so the first name in a
-     * panel of seven was cut off at the edge of the chart.
-     */
-    const slot = w / panel.groups.length;
-    const inset = band.rotate === 0 ? 0 : Math.min(0.3, Math.max(0, band.height - slot / 2) / w);
+    const inset = insets[i]!;
 
     s.addChart(
       pptx.ChartType.bar,
@@ -2007,7 +2076,8 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
       {
         ...place({ x, y: frameY, w, h: frameH }, `shares ${q.code} ${i}`),
         ...BARE,
-        layout: { x: inset, y: baseH / frameH, w: 1 - inset, h: plotH / frameH },
+        // Half the room each side. See `plotXOf`.
+        layout: { x: inset / 2, y: baseH / frameH, w: 1 - inset, h: plotH / frameH },
         barDir: 'col',
         barGrouping: 'percentStacked',
         barGapWidthPct: SHARE_GAP * 100,
@@ -2025,7 +2095,9 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
       y: frameY + baseH,
       w: plotWOf(w, inset),
       h: plotH,
-    });
+    },
+      panelFigureSize(columnFit(panel, shares.answers, columnOf(i))),
+    );
 
     /*
      * The base over each column rather than inside its name.

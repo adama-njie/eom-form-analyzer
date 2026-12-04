@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, columnWidth, fitsAt, linesNeeded, wrapText } from './layout';
 import { slideLabelPt } from './mapImage';
-import { CHART_MIN, LABEL_MIN, MIN, TYPE } from './theme';
+import { CHART_MIN, COLUMN_MIN, LABEL_MIN, MIN, TYPE } from './theme';
 import { describeFinding, describeFindingBody } from './narrative';
 import type { Finding } from './analyse';
 
@@ -34,6 +34,14 @@ describe('the type floor', () => {
     }
     expect(TYPE.dataLabel).toBeGreaterThanOrEqual(LABEL_MIN);
     expect(TYPE.dataLabel).toBeLessThan(CHART_MIN);
+  });
+
+  it('puts the floor for a figure on a column below every other floor', () => {
+    // The one size in the deck below `LABEL_MIN`, and only for the
+    // share written on a stacked column, which has its column's width
+    // and nothing else. Below this a projector loses it altogether.
+    expect(COLUMN_MIN).toBeLessThan(LABEL_MIN);
+    expect(COLUMN_MIN).toBeGreaterThanOrEqual(9);
   });
 
   it('sets no title below 24pt', () => {

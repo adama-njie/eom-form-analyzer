@@ -217,7 +217,7 @@ describe('an export of one period', () => {
     const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
     const zip = await JSZip.loadAsync(buf);
     const coverage = await zip.files['ppt/slides/slide2.xml']!.async('string');
-    expect(coverage).toContain('Coverage');
+    expect(coverage).toContain('Reports');
     expect(coverage).toContain('<a:t>3</a:t>');
     expect(coverage).not.toContain('<a:t>6</a:t>');
   });

@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 374 tests
+npm test           # vitest, 375 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 332 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 333 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -516,8 +516,12 @@ geography.
 - **A rating question is found by its scale, not by its section letter.**
   It was `/^J\./`, and the opening form rates one thing in section G, so a
   morning's observation reported nothing at all.
-- **The coverage slide is the briefing's front page.** Polling stations
-  visited, LGAs,
+- **The coverage slide is the briefing's front page, and carries no
+  heading.** The tiles say what the page is - "Polling stations
+  visited", "Reports", "Constituencies" - and a word reading
+  "Coverage" over them is a label on a thing that has already named
+  itself, spending the top of the briefing's first page on it. Polling
+  stations visited, LGAs,
   constituencies, polling stations and the headline rating - both the
   share in the better half of its scale and the mean out of that scale,
   because a day rated Good on every report and a day rated Very good on
@@ -717,6 +721,11 @@ geography.
   otherwise be split onto a page of its own, which is precisely the
   question worth seeing beside the others. Twelve rows to a page, then
   the section continues on another.
+  **And it carries no heading either.** Every row on it is named by its
+  own code - C.1, C.2, C.3 - so "Section C" above them says what the
+  page has already said, and the page is read for the rows: the room
+  the heading took is the rows' now, on a page that holds twelve of
+  them.
 - **Every question the form asks is in the export list.** The form
   decides what the analysis covers; the tool only decides how to draw
   it. `exportableQuestions` used to keep a text question only where its
@@ -1029,15 +1038,38 @@ geography.
   never wrapped - which it can do because that page states its plot
   area rather than letting PowerPoint fit it, so where every segment
   lands is known. The tick-box page already wrote its counts this way
-  and for the same reason. The type is 12 on every segment, every panel
-  and every form - `fitsSegment`, which decides only whether a figure is
-  written and never how large. Sizing each one to its own segment was
-  tried: the national column came out at 20 against 15 in a panel of
-  eight, and one page wrote the same kind of number three sizes, which
-  the briefing team reads across the four forms. White on a filled mark,
-  the highest contrast on the slide; a segment too short to hold a line
-  of it goes without its figure rather than printing one across its
-  neighbour.
+  and for the same reason. **The type is 12 wherever the column has
+  room for it**, which is what every other figure in the deck is set at
+  and what the briefing team reads across the four forms; the panel's
+  own columns are the one thing that takes it below that. Eight parties
+  leave a column a third of an inch wide and "100%" at 12pt is four
+  tenths, so the ends of the figure fell on the paper either side of
+  its column, where white type on white is not small print but no
+  print at all: the page was read as every figure having slipped
+  sideways. `columnFit` and `panelFigureSize` step it down until it
+  sits on its column whole, and `COLUMN_MIN` - nine points, the one
+  size in the deck below `LABEL_MIN` - is where a figure stops being
+  readable on a projector, so a panel whose columns are narrower than
+  that goes without its figures altogether. The widest figure the
+  panel writes decides the size, so **a panel sets all of its figures
+  one size**: sized to its own segment the national column came out at
+  20 against 15 in a panel of eight, and sized to its own text "100%"
+  came out smaller than the "19%" below it - both of which read as the
+  figure saying something about the quantity that the quantity did not
+  say. White on a filled mark, the highest contrast on the slide; a
+  segment too short to hold a line of it goes without its figure
+  rather than printing one across its neighbour.
+  **And the figure is centred on its own column.** The box is the
+  column itself rather than the slot, which is the column and the gap
+  beside it, and the plot area is stated symmetrically - `plotXOf`,
+  with `layout` given `x` of half the inset and `w` of the rest.
+  PowerPoint draws a stated plot width centred in the frame whatever
+  `x` says and LibreOffice honours the `x`, so the two renderers
+  disagreed about where the columns were and the figures written
+  against one of them were off their columns in the other. Stated
+  symmetrically the two readings are the same rectangle. The gap
+  between columns is a quarter of a column rather than two fifths, for
+  the room it gives the figure.
 - **A mean score is written to one decimal place.** `scoreLabel`, in the
   deck, on the dashboard, in the Word report and in its sentences. Two
   decimals said more than the scale knows: a mean of 3.44 out of 4 is
