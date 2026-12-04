@@ -228,6 +228,61 @@ describe('an export of one period', () => {
   });
 });
 
+/** The coverage page of a deck built from these rows and this filter. */
+async function coveragePage(rows = ROWS, filter?: boolean[]): Promise<string> {
+  const ds = form(rows);
+  const deck = buildDeck(ds, filter, {
+    selection: { ...defaultSelection(ds, 'Campaign report'), maps: false, questions: [] },
+    includeMaps: false,
+  });
+  const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
+  const zip = await JSZip.loadAsync(buf);
+  return zip.files['ppt/slides/slide2.xml']!.async('string');
+}
+
+describe('the reports in the campaign period', () => {
+  it('counts the ones dated on or after its first day', () => {
+    // Six reports: the 16th, the 20th and the 21st are in the period,
+    // the 12th and the 15th are before it, and one has no date at all.
+    expect(periodCounts(form())).toEqual({ campaign: 3, before: 2, undated: 1 });
+  });
+
+  it('counts what is being exported and not what is in the file', () => {
+    // Everything but Kanifing, which is where two of the three campaign
+    // reports came from.
+    const ds = form();
+    const away = ds.table.rows.map((r) => r[2] !== 'Kanifing');
+    expect(periodCounts(ds, away).campaign).toBe(1);
+  });
+
+  it('stands beside the total on the coverage page', async () => {
+    // Two words, because the caption takes the lines it needs and the
+    // tile grows to hold them at the charts' expense.
+    const page = await coveragePage();
+    expect(page).toContain('<a:t>Total reports</a:t>');
+    expect(page).toContain('<a:t>Campaign period</a:t>');
+    expect(page).toContain('<a:t>6</a:t>');
+    expect(page).toContain('<a:t>3</a:t>');
+  });
+
+  it('is left off a deck that holds one period and nothing else', async () => {
+    // Filtered to the campaign, the two figures are the same number, and
+    // a front page that prints it twice teaches a reader nothing twice.
+    const page = await coveragePage(ROWS, periodMask(form(), 'campaign'));
+    expect(page).not.toContain('<a:t>Campaign period</a:t>');
+    expect(page).toContain('<a:t>Reports</a:t>');
+  });
+
+  it('is left off a form filed after the campaign began', async () => {
+    // Polling day is inside the period and is one day's work: every
+    // report is in it, and the undated report of the fixture is not a
+    // reason to print a pair.
+    const rows = ROWS.filter((r) => r[3] === '' || r[3] >= '2026-11-16');
+    const page = await coveragePage(rows);
+    expect(page).not.toContain('<a:t>Campaign period</a:t>');
+  });
+});
+
 const DAY_HEADER = [
   'A.1 LTO team',
   'A.2 Local Government Area (LGA)',

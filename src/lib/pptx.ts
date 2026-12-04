@@ -50,7 +50,7 @@ import {
   type Shares,
   type TeamPanel,
 } from './analyse';
-import { CAMPAIGN_START_LABEL, updatedStamp } from './period';
+import { CAMPAIGN_START_LABEL, periodCounts, updatedStamp } from './period';
 import { wordCloudPng } from './chartImage';
 import { wordFrequencies, type WordCount } from './text';
 import {
@@ -59,6 +59,7 @@ import {
   SLIDE,
   columns,
   fitText,
+  lineCount,
   fitsAt,
   linesNeeded,
   place,
@@ -78,6 +79,7 @@ import {
   FONT,
   HEADER_BLUE,
   INK,
+  MIN,
   MUTED,
   ON_FILL,
   PANEL,
@@ -428,9 +430,39 @@ function addCoverageSlide(
    * the evidence, the stations are the coverage.
    */
   const oneEach = stations !== null && stations === cov.reports;
+  /*
+   * And how many of them are from the campaign period.
+   *
+   * A campaign file holds the events parties held before the official
+   * period as well as the ones inside it - observers reported on both -
+   * so "how much have we seen" and "how much have we seen of the
+   * campaign" are two figures, and the front page of a briefing during
+   * a campaign is read for both.
+   *
+   * Only where the reports being exported straddle the first day of
+   * the period, which is the test the period filter itself is offered
+   * on. A polling-day form is one day's work inside the period and a
+   * deck already filtered to the campaign period is the whole of it,
+   * so either would print the same number twice; a file wholly before
+   * the period would print a nought. The count is of what is in front
+   * of the reader rather than of the file, so the pair can be read
+   * against each other.
+   */
+  const span = periodCounts(dataset, filter);
+  const dated = span.campaign > 0 && span.before > 0;
   const tiles: [string, string][] = [
-    [oneEach ? 'Polling stations visited' : 'Reports', String(cov.reports)],
+    [dated ? 'Total reports' : oneEach ? 'Polling stations visited' : 'Reports',
+      String(cov.reports)],
   ];
+  /*
+   * "Campaign period", not "Reports in the campaign period".
+   *
+   * The caption takes the lines it needs and the tile grows to hold
+   * them, so a caption of four words is half an inch off the charts
+   * below it. Two words name the figure beside "Total reports" and
+   * leave the tile the height the rest of the row has.
+   */
+  if (dated) tiles.push(['Campaign period', String(span.campaign)]);
   /*
    * Polling stations, where that is a different figure from reports.
    *
@@ -502,8 +534,15 @@ function addCoverageSlide(
    * this slide printed "Constitue..." and "Polling st..." and left the
    * reader to guess. Nothing on a slide is allowed to be cut, so the row
    * wraps instead.
+   *
+   * The exception is the campaign page's five, which are kept on one
+   * row: the first two are a pair - the reports, and the ones inside
+   * the campaign period - and a pair split over two rows is a pair a
+   * reader has to find. Five tiles hold their captions and their
+   * figures, which is checked in a render; six do not.
    */
-  const perRow = tiles.length <= 4 ? tiles.length : Math.ceil(tiles.length / 2);
+  const perRow =
+    tiles.length <= 4 ? tiles.length : dated && tiles.length === 5 ? 5 : Math.ceil(tiles.length / 2);
   const tileRows = Math.ceil(tiles.length / perRow);
   const tileCols = columns(perRow);
   /*
@@ -516,13 +555,36 @@ function addCoverageSlide(
    * with "visited" struck through it. The tile grows instead, as the
    * legend band does for a legend that needs two rows.
    */
-  const captionW = (tileCols[0]?.w ?? CONTENT.w) - 0.44;
+  /*
+   * The tile's own side padding, taken off twice for the text.
+   *
+   * It was 0.22 each side, which across a row of five left 1.81in for
+   * the caption: "Constituencies" is 1.82in of Arial at this size, and
+   * LibreOffice broke it as "Constituenci" over "es". A word a tile
+   * cannot hold is worse than a tile with less air in it.
+   */
+  const tilePad = 0.18;
+  const captionW = (tileCols[0]?.w ?? CONTENT.w) - tilePad * 2;
   const captionLines = Math.max(
-    ...tiles.map(([label]) => linesNeeded(label, captionW, TYPE.figureLabel)),
+    ...tiles.map(([label]) => lineCount(label, captionW, TYPE.figureLabel)),
   );
   const captionH = 0.3 * captionLines;
   const tileH = (tileRows > 1 ? 1.05 : 1.25) + (captionH - 0.3);
   const figureH = tileH - 0.14 - captionH;
+  /*
+   * One size for every figure on the row, and that is the size the
+   * longest of them fits at.
+   *
+   * "26 / 53" is seven characters and the widest figure this page
+   * writes; across a row of five it wrapped after the slash and the
+   * second half was drawn below the tile. A figure wrapped is two
+   * figures to a reader. Sized one by one the row would write 68 at
+   * 42pt beside 26 / 53 at 36, which says the first is the larger
+   * number, so the row takes the smaller size throughout.
+   */
+  const figurePt = Math.min(
+    ...tiles.map(([, value]) => fitText(value, captionW, 1, TYPE.figure, MIN).fontSize),
+  );
   tiles.forEach(([label, value], i) => {
     const col = tileCols[i % perRow]!;
     const y = top + Math.floor(i / perRow) * (tileH + 0.14);
@@ -532,12 +594,16 @@ function addCoverageSlide(
     });
     // Caption above the figure, as the reference's own KPI cards set them.
     s.addText(label, {
-      x: col.x + 0.22, y: y + 0.1, w: col.w - 0.44, h: captionH,
+      x: col.x + tilePad, y: y + 0.1, w: captionW, h: captionH,
       fontSize: TYPE.figureLabel, color: MUTED, fontFace: FONT,
+      // The tile's own padding is the margin; a text box keeps a tenth
+      // of an inch of its own at each side unless it is told not to,
+      // and that tenth is what broke "Constituencies" in two.
+      margin: 0,
     });
     s.addText(value, {
-      x: col.x + 0.22, y: y + 0.1 + captionH, w: col.w - 0.44, h: figureH,
-      fontSize: TYPE.figure, color: INK, fontFace: FONT,
+      x: col.x + tilePad, y: y + 0.1 + captionH, w: captionW, h: figureH,
+      fontSize: figurePt, color: INK, fontFace: FONT, margin: 0,
     });
   });
 

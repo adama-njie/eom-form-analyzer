@@ -126,15 +126,24 @@ export interface PeriodCounts {
   undated: number;
 }
 
-export function periodCounts(dataset: Dataset): PeriodCounts {
+/**
+ * The file's reports by period, or the exported ones where a filter is
+ * given.
+ *
+ * The coverage page counts what is in front of the reader rather than
+ * what is in the file, so that the campaign figure can be read against
+ * the count of reports beside it.
+ */
+export function periodCounts(dataset: Dataset, filter?: boolean[]): PeriodCounts {
   let campaign = 0;
   let before = 0;
   let undated = 0;
-  for (const day of dataset.rowDay) {
+  dataset.rowDay.forEach((day, i) => {
+    if (filter && !filter[i]) return;
     if (day === null) undated += 1;
     else if (day >= CAMPAIGN_START) campaign += 1;
     else before += 1;
-  }
+  });
   return { campaign, before, undated };
 }
 

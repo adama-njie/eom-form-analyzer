@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 376 tests
+npm test           # vitest, 383 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 334 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 341 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -516,6 +516,27 @@ geography.
 - **A rating question is found by its scale, not by its section letter.**
   It was `/^J\./`, and the opening form rates one thing in section G, so a
   morning's observation reported nothing at all.
+- **A campaign file's front page counts its campaign period too.**
+  "Total reports" and "Campaign period" as the first two tiles, where
+  the reports being exported straddle 16 November - the same test the
+  period filter is offered on, and `periodCounts` takes the export's
+  own filter so the pair can be read against each other. A polling-day
+  form is one day's work inside the period and a deck already filtered
+  to the campaign is the whole of it, so either would print the same
+  number twice; a file wholly before it would print a nought. Those
+  five tiles stay on one row - a pair split over two rows is a pair a
+  reader has to find - and no other page's four-to-a-row changes. The
+  caption is two words because the tile grows to hold the lines its
+  caption needs, and four words took half an inch off the charts
+  below. `lineCount` is what measures them: `linesNeeded` divides the
+  characters by the characters a line holds, which said two lines for
+  "Reports in campaign period" and the renderer set three, through
+  the figure. A tile's text carries no margin of its own either - a
+  text box keeps a tenth of an inch at each side unless told
+  otherwise, and that tenth drew "Constituencies" as "Constituencie"
+  over "s" - and every figure on a row is set at the size the longest
+  of them fits, because "26 / 53" wrapped after the slash while "68"
+  beside it had room to spare.
 - **The coverage slide is the briefing's front page, and carries no
   heading.** The tiles say what the page is - "Polling stations
   visited", "Reports", "Constituencies" - and a word reading

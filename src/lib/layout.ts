@@ -88,6 +88,36 @@ export function linesNeeded(text: string, widthInches: number, pt: number): numb
   return Math.max(1, Math.ceil(text.length / charsPerLine(widthInches, pt)));
 }
 
+/**
+ * How many lines the text takes when it is broken between words.
+ *
+ * `linesNeeded` divides the characters by the characters a line holds,
+ * which is right for a label a renderer may break anywhere and wrong
+ * for one it may not: "Reports in campaign period" is 26 characters
+ * and a 13-character line, which reads as two lines until the words
+ * are put on them, and the third line was drawn through the figure
+ * below it.
+ */
+export function lineCount(text: string, widthInches: number, pt: number): number {
+  const room = charsPerLine(widthInches, pt);
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const need = used === 0 ? word.length : used + 1 + word.length;
+    if (need <= room || used === 0) {
+      used = need;
+    } else {
+      lines += 1;
+      used = word.length;
+    }
+    while (used > room) {
+      lines += 1;
+      used -= room;
+    }
+  }
+  return lines;
+}
+
 /** Whether the text fits in `lines` at that size without being cut. */
 export function fitsAt(text: string, widthInches: number, lines: number, pt: number): boolean {
   return linesNeeded(text, widthInches, pt) <= lines;

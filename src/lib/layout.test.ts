@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, LayoutError, PAD, SLIDE, columns, fitText, place } from './layout';
+import {
+  CONTENT,
+  LayoutError,
+  PAD,
+  SLIDE,
+  columns,
+  fitText,
+  lineCount,
+  linesNeeded,
+  place,
+} from './layout';
 
 describe('slide geometry', () => {
   it('uses a genuine 13.33 x 7.5in widescreen canvas', () => {
@@ -59,5 +69,23 @@ describe('fitText', () => {
     expect(r.fontSize).toBe(9);
     expect(r.text.endsWith('…')).toBe(true);
     expect(r.text.length).toBeLessThan(200);
+  });
+});
+
+describe('counting the lines a caption takes', () => {
+  it('breaks between the words, as the renderer does', () => {
+    // Thirteen characters to a line at this size. "Reports in
+    // campaign period" is 26 of them, which divides into two lines and
+    // sets in three, and the third was drawn through the figure below
+    // it on the coverage page.
+    const w = 1.81;
+    expect(linesNeeded('Reports in campaign period', w, 20)).toBe(2);
+    expect(lineCount('Reports in campaign period', w, 20)).toBe(3);
+    expect(lineCount('Total reports', w, 20)).toBe(1);
+  });
+
+  it('gives a word too long for the line a line of its own', () => {
+    expect(lineCount('Constituencies', 0.5, 20)).toBeGreaterThan(1);
+    expect(lineCount('', 1.81, 20)).toBe(1);
   });
 });

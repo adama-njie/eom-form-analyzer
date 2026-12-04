@@ -498,6 +498,16 @@ reports that had to be left out. A deck that silently covered two weeks of a thr
 would be unanswerable six months later; a deck that says so is one anybody can check against
 the file it came from.
 
+The front page of a campaign deck carries both figures as well: "Total reports" and
+"Campaign period", side by side, on the same test as the dropdown - the reports being
+exported have to straddle the 16th for the pair to say anything. A polling-day form is one
+day's work inside the period, and a deck already filtered to the campaign is the whole of
+it, so either would print the same number twice. The caption is two words rather than four
+because a tile grows to hold the lines its caption needs, and the room comes off the charts
+below it; counting those lines is also now done on the words, since "Reports in campaign
+period" is twenty-six characters on a thirteen-character line - two lines by arithmetic, and
+three as any renderer sets it, the third drawn through the figure beneath.
+
 **A clock time is a time.** "A.2 Time of arrival" is a real date cell, and a date
 cell read without `cellDates` is a serial number - 46361.3194 - which looks numeric to
 anything that reads it as text. So the deck printed a hundred observers' arrival times as
