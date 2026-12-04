@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 375 tests
+npm test           # vitest, 376 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 333 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 334 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -1061,15 +1061,39 @@ geography.
   rather than printing one across its neighbour.
   **And the figure is centred on its own column.** The box is the
   column itself rather than the slot, which is the column and the gap
-  beside it, and the plot area is stated symmetrically - `plotXOf`,
-  with `layout` given `x` of half the inset and `w` of the rest.
-  PowerPoint draws a stated plot width centred in the frame whatever
-  `x` says and LibreOffice honours the `x`, so the two renderers
-  disagreed about where the columns were and the figures written
-  against one of them were off their columns in the other. Stated
-  symmetrically the two readings are the same rectangle. The gap
-  between columns is a quarter of a column rather than two fifths, for
-  the room it gives the figure.
+  beside it; a white figure wider than its column has its ends on the
+  paper, where they cannot be seen.
+  **A stated plot area is honoured only as far as the names below it
+  allow**, which is the whole of this bug. A name turned through 45
+  degrees hangs down and to the left of its own tick, and where the
+  first one would run off the left edge of the chart the renderer
+  moves the plot right until it fits and takes the room off the
+  columns - silently, and after this tool has worked out where to
+  write. Three points at the first column and nothing by the last is
+  what that looked like, which on a panel of eight parties put the "1"
+  of "100%" onto the paper. So `insetFor` reserves the room the names
+  need and a little over, measured on every name rather than on the
+  longest - a long name in the middle of a panel has the slots before
+  it to hang over and costs the columns nothing - and settled over a
+  few passes, because reserving it narrows the slots, which leaves the
+  names more to hang over. Reserved on both sides although the names
+  hang on one: PowerPoint drew a plot stated 70% wide and 30% in as
+  70% wide and *centred*, so a one-sided reservation is read one way
+  by one renderer and another by the other, and a symmetric one also
+  puts the columns under the middle of the panel's own title. Every
+  figure now lands within a fifth of a point of its column's centre in
+  a render, against three points before.
+  **A panel whose names leave it too little goes without its
+  figures.** The reservation is capped, and a panel of eight whose
+  first name is twenty characters is left with columns narrower than
+  `COLUMN_MIN` can write on. That is the honest outcome: the
+  alternative is letting the renderer take the room anyway and writing
+  the figures where the columns are not.
+  The gap between columns is a fifth of a column rather than two
+  fifths, for the room it gives the figure. The base over the column
+  is written with no margin and no wrap: a text box keeps a tenth of
+  an inch at each side unless it is told not to, and "21" came out as
+  "2" over "1", which reads as two bases.
 - **A mean score is written to one decimal place.** `scoreLabel`, in the
   deck, on the dashboard, in the Word report and in its sentences. Two
   decimals said more than the scale knows: a mean of 3.44 out of 4 is

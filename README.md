@@ -203,14 +203,26 @@ did not say.
 
 The box is the column itself and not the slot - the column plus the gap beside it - since
 the part of a white figure that overhangs its column is drawn on the paper and cannot be
-seen. Centring it needed the two renderers to agree on where the columns were: PowerPoint
-draws a stated plot width centred in its frame whatever x it is given, LibreOffice honours
-the x, and a figure placed against one reading sat off its column in the other. Stated
-symmetrically - half the inset either side - the two readings are the same rectangle, and
-the gap between columns was narrowed from two fifths of a column to a quarter for the room
-it gives the figure. Height is the other condition: a segment too short to hold a line of
-type goes without its figure, because two figures on top of one another are worse than one
-missing, and the exported table has every one of them.
+seen. Centring it then turned out to be the harder half. A plot area stated by hand is
+honoured only as far as the names below it allow: a name turned through 45 degrees hangs
+down and to the left of its own tick, and where the first name would run off the left edge
+of the chart the renderer quietly moves the plot right until it fits and takes the room
+off the columns. Everything this tool writes on those columns was therefore three points
+left of centre at the first column and nothing by the last - which on a panel of eight
+parties is enough to put the "1" of "100%" onto the paper. The room the names need is now
+reserved before the chart is drawn, measured on every name rather than on the longest,
+since a long name in the middle of a panel has the slots before it to hang over; it is
+settled over a few passes, because reserving the room narrows the slots and leaves the
+names more to hang over. It is reserved on both sides although the names hang on one,
+partly because the renderers read a one-sided plot area differently - PowerPoint drew one
+stated 70% wide and 30% in as 70% wide and centred - and partly because a symmetric one
+puts the columns under the middle of the panel's own title. Where that leaves a panel's
+columns narrower than nine points can write on, the panel goes without its figures: the
+alternative is letting the renderer take the room anyway and writing the figures where the
+columns are not. The gap between columns was narrowed from two fifths of a column to a
+fifth for the room it gives the figure. Height is the other condition: a segment too short
+to hold a line of type goes without its figure, because two figures on top of one another
+are worse than one missing, and the exported table has every one of them.
 
 Where the floor and the available space conflict, the space gives way: a question
 whose title will not fit a half-width column at 24pt is given the whole slide

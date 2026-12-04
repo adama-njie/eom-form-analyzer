@@ -1815,22 +1815,51 @@ function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
  * Stated here because the figures written on the columns have to know
  * where the columns are, and PowerPoint is told the same number.
  */
-const SHARE_GAP = 0.25;
+const SHARE_GAP = 0.2;
 
 /*
- * Where a panel's plot area starts, inside the chart's own box.
+ * The room a panel's turned names need, as a share of the chart's box.
  *
- * The room a turned name needs is reserved on both sides, not only on
- * the left where the name actually hangs, because the two renderers do
- * not read a one-sided plot area the same way. Asked for a plot 70% of
- * the frame wide starting 30% in, PowerPoint drew it 70% wide and
- * centred - 15% in - while LibreOffice started it where it was told,
- * and the figures this tool writes on the columns were a seventh of a
- * column to the right of them on the deck as shipped, worst on the
- * first column and nothing by the last. Stated symmetrically the two
- * readings are the same rectangle, and it is the one PowerPoint was
- * drawing anyway.
+ * A stated plot area is honoured only as far as the names below it
+ * allow: a name turned through 45 degrees hangs down and to the left
+ * of its own tick, and where the first one would run off the left edge
+ * of the chart the renderer moves the plot right until it fits and
+ * takes the room off the columns. The figures this tool writes are
+ * placed against the plot area it stated, so they came out left of
+ * their columns by three points on the first and nothing by the last -
+ * which on a panel of eight parties put the "1" of "100%" off the
+ * column and onto the paper, where white type is not there at all.
+ *
+ * So the reservation is the one the renderer would make and a little
+ * over: the room a name needs beyond its own half-slot, measured on
+ * every name rather than on the longest, because a long name in the
+ * middle of the panel has the slots before it to hang over and costs
+ * the columns nothing. It is reserved on both sides although the names
+ * hang on one, because the renderers do not read a one-sided plot area
+ * the same way - PowerPoint drew a plot stated 70% wide and 30% in as
+ * 70% wide and centred - and because a symmetric one puts the columns
+ * under the middle of the panel's own title. Stated this way the
+ * rectangle this tool draws on is the rectangle the renderer draws.
+ *
+ * Each pass narrows the slots, which leaves the names more to hang
+ * over, so the reservation is settled rather than solved.
  */
+function insetFor(panel: SharePanel, w: number, rotate: number): number {
+  if (rotate === 0) return 0;
+  /* Arial, generously: the measurement may only ever be the large one. */
+  const reach = panel.groups.map(
+    (g) => (g.label.length * TYPE.category * 0.58 * Math.SQRT1_2) / 72,
+  );
+  let inset = 0;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const slot = ((1 - inset) * w) / panel.groups.length;
+    const over = Math.max(0, ...reach.map((r, j) => r - (j + 0.5) * slot));
+    inset = Math.min(0.45, (2 * over) / w);
+  }
+  return inset;
+}
+
+/** Where a panel's plot area starts, inside the chart's own box. */
 function plotXOf(x: number, w: number, inset: number): number {
   return x + (inset / 2) * w;
 }
@@ -2038,18 +2067,7 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
   const frameH = PAD.bottom - legendH - frameY;
   const plotH = frameH - baseH - Math.max(...bands.map((b) => b.height));
 
-  /*
-   * Room for a turned name, which runs as far to the left of its own
-   * tick as it runs below it. With the plot area set by hand there is
-   * nothing to push it inwards, so the first name in a panel of seven
-   * was cut off at the edge of the chart. Reserved on both sides, for
-   * the reason `plotXOf` gives.
-   */
-  const insets = shares.panels.map((panel, i) => {
-    const band = bands[i]!;
-    const slot = widths[i]! / panel.groups.length;
-    return band.rotate === 0 ? 0 : Math.min(0.3, Math.max(0, band.height - slot / 2) / widths[i]!);
-  });
+  const insets = shares.panels.map((panel, i) => insetFor(panel, widths[i]!, bands[i]!.rotate));
   /** The width of one column in a panel, which is its slot less the gap. */
   const columnOf = (i: number) =>
     plotWOf(widths[i]!, insets[i]!) / shares.panels[i]!.groups.length / (1 + SHARE_GAP);
@@ -2119,7 +2137,11 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
           `shares base ${q.code} ${i} ${j}`,
         ),
         fontSize: TYPE.category, color: MUTED, fontFace: FONT,
-        align: 'center', valign: 'bottom',
+        // A text box keeps a tenth of an inch of margin at each side
+        // unless it is told not to, and the column of a panel of eight
+        // is not much wider than the base written on it: "21" came out
+        // as "2" over "1", which reads as two bases.
+        align: 'center', valign: 'bottom', margin: 0, wrap: false,
       });
     });
     x += w + PAD.gap;

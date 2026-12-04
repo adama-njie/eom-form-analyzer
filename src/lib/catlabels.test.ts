@@ -204,15 +204,23 @@ describe('the share on a 100% stacked column', () => {
     }
   });
 
-  it('is one size in a panel, and fits the columns of that panel', async () => {
-    const { slides } = await partsFor(PARTIES, AREAS, () => 'No');
-    const page = slides.find((x) => x.includes('<a:t>By party</a:t>'))!;
-    // The panels are drawn in order - the nation, the eight parties,
-    // the eight areas - so the sizes come off the page in that order.
-    const sizes = page
+  /** The size of each "100%" on the page, in the order it is drawn. */
+  const figureSizes = (page: string) =>
+    page
       .split('<a:r>')
       .filter((run) => run.includes('<a:t>100%</a:t>'))
       .map((run) => Number(/sz="(\d+)"/.exec(run)?.[1] ?? 0));
+
+  it('is one size in a panel, and sized to the columns of that panel', async () => {
+    // Parties of a dozen characters apiece: the names are turned, and
+    // what they leave the eight columns is narrower than the national
+    // column beside them.
+    const parties = PARTIES.map((p) => `${p.slice(0, 10)} ${p.length}`);
+    const { slides } = await partsFor(parties, AREAS, () => 'No');
+    const page = slides.find((x) => x.includes('<a:t>By party</a:t>'))!;
+    // The panels are drawn in order - the nation, the eight parties,
+    // the eight areas - so the sizes come off the page in that order.
+    const sizes = figureSizes(page);
     expect(sizes.length, 'the figures are on the page').toBeGreaterThan(0);
     // Sized to its own segment, the national column came out at 20pt
     // beside a panel of eight at 15; sized to its own text, "100%" came
@@ -222,6 +230,18 @@ describe('the share on a 100% stacked column', () => {
     expect(runs[0], 'the nation has room for a data label').toBe(LABEL_MIN * 100);
     expect(runs[1], 'eight parties leave a column that has not').toBeLessThan(LABEL_MIN * 100);
     for (const pt of sizes) expect(pt).toBeGreaterThanOrEqual(COLUMN_MIN * 100);
+  });
+
+  it('is left off a panel whose columns are narrower than the floor', async () => {
+    // "Independent - Touray" turned through 45 degrees hangs a long way
+    // left of its own column, and the chart is given that room so that
+    // the renderer does not take it from the columns itself. What is
+    // left is too narrow for a figure anyone could read.
+    const { slides } = await partsFor(PARTIES, AREAS, () => 'No');
+    const page = slides.find((x) => x.includes('<a:t>By party</a:t>'))!;
+    expect(figureSizes(page).length, 'the nation and the areas, not the parties').toBe(
+      1 + AREAS.length,
+    );
   });
 
   it('is on every segment the column has room for', async () => {
