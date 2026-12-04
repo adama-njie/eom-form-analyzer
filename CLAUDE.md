@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 388 tests
+npm test           # vitest, 394 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 346 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 352 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -1036,6 +1036,39 @@ geography.
   beside it read as a hedge, not as a base - and `meanLabel` is the one
   place it is written: whole numbers, except under 10, where B.10's half a
   percent would otherwise be drawn as 0%.
+- **A stack is rounded as the one whole it is.** `wholePercents`: the
+  shares of a 100% stacked column or bar are floored and the points
+  left over go to the largest remainders, so they add to a hundred. A pair of 22.5s rounded one at a time reads "78%" and
+  "23%", and D.11's National column on the opening form printed exactly
+  that - a reader who adds a two-answer column to 101% is right to
+  stop trusting the page. Every 100% stacked column on the shares page,
+  every row of a section's page, the dashboard's stacked rows and the
+  Word report's all round the same way, because the same question is
+  read on all three. A segment the rounding leaves at nought and that
+  holds something is written "<1%", as a percentage question's figure
+  is. **Only a stack**: a bar chart's shares are rounded one at a time,
+  because its bars are read one at a time and the count is printed
+  beside the share - 25 constituencies of one report each came out as
+  "1 (3%)" over "1 (2%)", and the same count written two ways is a
+  fault a reader sees without adding anything up, which nobody does to
+  25 bars. The rings are PowerPoint's own arithmetic - it computes a slice's
+  share itself from the values, and a label this tool wrote over a ring
+  could not be placed, because where the renderer draws the ring inside
+  its plot is the renderer's decision.
+- **A bar chart of answers writes the count and its share.** "14"
+  against a question answered by 29 reports is a figure a reader has
+  to divide before it says anything, and a bar chart of counts was the
+  one page in the deck that printed the count alone. A PowerPoint data
+  label holds one number, so the pair - "14 (48%)" - is written as
+  text of the slide's own, in a gutter the plot does not use: the plot
+  area is stated and the axis top is the largest count, so where every
+  bar ends is known. The share is of the reports that answered, each
+  rounded on its own, and written "<1%" where it is too small to round
+  to a point. **And the names need more room than they look like
+  needing**: PowerPoint keeps about a fifth of an inch between a name
+  and the plot, and a stated plot area does not grow to make it, so
+  "5" against E.1 came out as a sliver clipped by the edge of the
+  chart. The tick-box page reserves the same gap for the same reason.
 - **A deck is named "Analysis of" the form.** `defaultTitle` prefixes
   the sheet's own name, because the cover and the file are read by
   someone who would otherwise expect the questionnaire. The cover no

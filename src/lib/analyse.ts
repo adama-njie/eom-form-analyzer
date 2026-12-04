@@ -131,6 +131,46 @@ export interface Percentage {
 }
 
 /**
+ * A set of shares of one whole, rounded so they still make that whole.
+ *
+ * "D.11 Were all drums placed inside the voting compartment?" was
+ * answered Yes on 31 of 40 reports and No on 9: 77.5% and 22.5%, both
+ * of which round up, so the column printed 78% over 23% and a reader
+ * added them to 101. Rounded one by one these figures are each right
+ * and the set of them is wrong, which on a page that draws them as one
+ * full column is the thing a reader checks.
+ *
+ * The largest remainder takes the odd point - the share furthest past
+ * its own whole number is the one rounded up - and a share of nothing
+ * never gains one, because an answer no report gave must not be drawn
+ * as 1%. Ties go to the answer written first, so the same column always
+ * rounds the same way.
+ *
+ * Only for a stack. A block of tick boxes is a share of the reports on
+ * every row and the rows overlap, so they add to nothing and are
+ * rounded one by one; so is a bar chart of answers, which does
+ * partition the whole but is read a bar at a time with the count
+ * printed beside the share - rounded together, 25 constituencies of
+ * one report each came out as "1 (3%)" over "1 (2%)".
+ */
+export function wholePercents(values: number[]): number[] {
+  const total = values.reduce((a, v) => a + v, 0);
+  if (!(total > 0)) return values.map(() => 0);
+  const out = values.map((v) => Math.floor(v));
+  let left = Math.round(total) - out.reduce((a, v) => a + v, 0);
+  const order = values
+    .map((v, i) => ({ i, rest: v - Math.floor(v) }))
+    .filter(({ i }) => values[i]! > 0)
+    .sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+/**
  * A mean percentage, written for a reader.
  *
  * Whole numbers, because the estimates behind them are whole numbers,

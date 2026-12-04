@@ -1,5 +1,5 @@
 import type { Count, GroupMean, Percentage } from '@/lib/analyse';
-import { basisLine, meanLabel } from '@/lib/analyse';
+import { basisLine, meanLabel, wholePercents } from '@/lib/analyse';
 import { AREA_WORDS, type Division } from '@/lib/gambia';
 import { NON_ANSWERS } from '@/lib/schema';
 import { ACCENT_DEEP, CAT, NOT_APPLICABLE, SCALE, answerFills } from '@/lib/theme';
@@ -273,6 +273,18 @@ export function StackedByArea({
     <div className="stacked">
       {rows.map((row) => {
         const total = row.counts.reduce((s, c) => s + c.n, 0);
+        /*
+         * A row's shares are rounded as one whole, not one at a time:
+         * 22.5 and 77.5 each round up and the row reads 23% and 78%,
+         * which a reader adds to 101%. The deck and the Word report
+         * round the same way, so the three cannot disagree.
+         */
+        const shares = wholePercents(
+          order.map((label) => {
+            const c = row.counts.find((x) => x.label === label);
+            return total > 0 && c ? (c.n / total) * 100 : 0;
+          }),
+        );
         return (
           <div key={row.label} className={`stacked-row${row.emphasis ? ' is-national' : ''}`}>
             <span className="stacked-label">{row.label}</span>
@@ -284,6 +296,8 @@ export function StackedByArea({
                   const c = row.counts.find((x) => x.label === label);
                   if (!c || c.n === 0) return null;
                   const pct = (c.n / total) * 100;
+                  const share = shares[i] ?? 0;
+                  const written = share === 0 ? '<1%' : `${share}%`;
                   return (
                     <span
                       key={label}
@@ -292,9 +306,9 @@ export function StackedByArea({
                         width: `${pct}%`,
                         background: fills[i],
                       }}
-                      title={`${row.label} — ${label}: ${c.n} (${fmtPct(pct)})`}
+                      title={`${row.label} — ${label}: ${c.n} (${written})`}
                     >
-                      {pct >= 11 ? fmtPct(pct) : ''}
+                      {pct >= 11 ? written : ''}
                     </span>
                   );
                 })

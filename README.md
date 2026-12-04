@@ -945,6 +945,34 @@ this repository looked correct; it was found in the end by rendering the deck wi
 PowerPoint itself through `PowerPoint.Application` and measuring the pixels of the
 columns, which is now what settles a question about a renderer rather than about a file.
 
+**A stack is rounded as the one whole it is.** A column of a shares page and a row of a
+section's page are parts of one hundred laid end to end, and rounded one share at a time
+they stop adding up to it: a question answered Yes on 77.5% of reports and
+No on 22.5% rounds up at both ends, and D.11 on the opening form printed a National column
+reading 78% and 23%. Every figure in it was right to the nearest point and the pair
+was still wrong, because a reader adds a two-answer column. The shares of a composition are
+now floored together and the points left over go to the largest remainders, in one function
+the deck, the dashboard and the Word report all call, so the same question adds to a
+hundred wherever it is read. A share the rounding leaves at nought, on a segment that holds
+reports, is written "<1%" rather than "0%".
+
+A bar chart of answers is not rounded this way, although its bars are parts of a hundred
+too. The bars are read one at a time, with the count printed beside the share, so rounding
+them together put "1 (3%)" above "1 (2%)" on a chart of 25 constituencies holding one
+report each - and the same count written two ways is a fault a reader sees at once, where
+nobody adds up 25 bars to find the other kind. The rings are also left alone, and
+deliberately:
+PowerPoint computes a slice's share itself from the values, and a label written over a ring
+by this tool could not be placed, because the renderer decides where inside its plot the
+ring is drawn.
+
+**A bar chart of answers carries the count and the share.** "14" against a question
+answered by 29 reports is a figure the reader has to divide before it says anything, and
+every other kind of page in the deck prints the share. A PowerPoint data label holds one
+number, so the pair - "14 (48%)" - is written as text of the slide's own, in a gutter the
+plot does not use: the plot area is stated and the axis stops at the largest count, so
+where each bar ends is known before anything is drawn.
+
 **A decimal is a full stop, even on a German laptop.** Everything the tool writes itself
 is formatted as en-GB. A chart's data labels are not written by the tool at all: PowerPoint
 renders them when the file is opened, using the regional settings of the machine it is

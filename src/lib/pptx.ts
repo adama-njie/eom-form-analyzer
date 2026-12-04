@@ -33,6 +33,7 @@ import {
   teamReports,
   blockPresence,
   countAverage,
+  wholePercents,
   partLabel,
   countLabel,
   placeHead,
@@ -1865,12 +1866,17 @@ function addSectionSlide(pptx: PptxGenJS, o: SectionOverview): void {
     wrapText(`${r.question.code} ${r.question.label}`.trim(), 5.6, 2, TYPE.category),
   );
 
+  // Each row is one whole, so its shares are rounded to make one. See
+  // `wholePercents`: 77.5 and 22.5 both round up, and the bar printed
+  // 78% beside 23%.
+  const shares = rows.map((r) => wholePercents(o.answers.map((_, i) => r.counts[i]?.pct ?? 0)));
+
   s.addChart(
     pptx.ChartType.bar,
     o.answers.map((label, i) => ({
       name: label,
       labels: names,
-      values: rows.map((r) => Math.round(r.counts[i]?.pct ?? 0)),
+      values: rows.map((_, j) => shares[j]![i]!),
     })),
     {
       ...place({ x: PAD.x, y: top, w: CONTENT.w, h: PAD.bottom - top }, 'section chart'),
@@ -1966,6 +1972,17 @@ function plotWOf(w: number, inset: number): number {
   return w * (1 - inset);
 }
 
+/**
+ * A panel's columns, each rounded to shares that make one whole.
+ *
+ * Every column of a 100% stacked chart is a whole of its own, so each
+ * is rounded on its own: the figures written on it have to add to 100
+ * because the column they are written on does. See `wholePercents`.
+ */
+function columnShares(panel: SharePanel, answers: string[]): number[][] {
+  return panel.groups.map((g) => wholePercents(answers.map((_, k) => g.counts[k]?.pct ?? 0)));
+}
+
 /** How wide a figure is at 1pt, in points. Arial, which the deck is set in. */
 function figureWidth(text: string): number {
   return [...text].reduce((w, c) => w + (c === '%' ? 0.889 : 0.556), 0);
@@ -1974,8 +1991,7 @@ function figureWidth(text: string): number {
 /** The widest figure a panel writes. */
 function widestFigure(panel: SharePanel, answers: string[]): string {
   let widest = '';
-  panel.groups.forEach((g) => {
-    const values = answers.map((_, k) => Math.round(g.counts[k]?.pct ?? 0));
+  columnShares(panel, answers).forEach((values) => {
     if (values.reduce((a, v) => a + v, 0) <= 0) return;
     values.forEach((v) => {
       const text = `${v}%`;
@@ -2064,8 +2080,9 @@ function drawShareValues(
    * The box is the column, and `pageFigureSize` sets the type to fit it.
    */
   const room = slot / (1 + SHARE_GAP);
-  panel.groups.forEach((g, j) => {
-    const values = answers.map((_, k) => Math.round(g.counts[k]?.pct ?? 0));
+  const columns = columnShares(panel, answers);
+  panel.groups.forEach((_g, j) => {
+    const values = columns[j]!;
     const whole = values.reduce((a, v) => a + v, 0);
     if (whole <= 0) return;
     const centre = plot.x + (j + 0.5) * slot;
@@ -2180,13 +2197,16 @@ function addSharesSlide(pptx: PptxGenJS, dataset: Dataset, planned: Planned): vo
     });
 
     const inset = insets[i]!;
+    // Each column rounded as the one whole it is drawn as. See
+    // `columnShares`.
+    const columns = columnShares(panel, shares.answers);
 
     s.addChart(
       pptx.ChartType.bar,
       shares.answers.map((label, j) => ({
         name: label,
         labels: panel.groups.map((g) => g.label),
-        values: panel.groups.map((g) => Math.round(g.counts[j]?.pct ?? 0)),
+        values: columns.map((values) => values[j]!),
       })),
       {
         ...place({ x, y: frameY, w, h: frameH }, `shares ${q.code} ${i}`),
@@ -2921,6 +2941,16 @@ function drawPercentage(
  * as a key to the bars it is under rather than to the comparisons across
  * the page.
  */
+/**
+ * A whole percentage, as every percentage in this deck is.
+ *
+ * "<1%" rather than "0%" where a share is too small to round to a
+ * point: nought says nobody, and the reports behind it said somebody.
+ */
+function pctText(pct: number): string {
+  return pct > 0 && pct < 0.5 ? '<1%' : `${Math.round(pct)}%`;
+}
+
 function isRing(q: Question, counts: ReturnType<typeof displayCounts>): boolean {
   return (q.kind === 'binary' || q.kind === 'categorical') && counts.length <= 4;
 }
@@ -3019,9 +3049,11 @@ function drawAnswerChart(
      * this deck, so two of these blocks can be read against each other.
      */
     const pt = TYPE.category;
+    // The gap PowerPoint keeps between a name and a stated plot area.
+    // See the bar chart below, where a one-character name was clipped.
     const nameW = Math.min(
       box.w * 0.45,
-      (Math.max(...rows.map((r) => r.label.length)) * pt * 0.58) / 72 + 0.12,
+      (Math.max(...rows.map((r) => r.label.length)) * pt * 0.58) / 72 + 0.3,
     );
     /*
      * The axis stops a little above the longest bar, not at 100%.
@@ -3077,19 +3109,78 @@ function drawAnswerChart(
     return;
   }
 
+  /*
+   * The count and the share it is of the reports that answered.
+   *
+   * "14" against a question answered by 29 reports is a figure a reader
+   * has to divide before it says anything; the deck prints the share
+   * beside it on every other kind of page, and a bar chart of answers
+   * was the one that did not. A PowerPoint data label holds one number,
+   * so the pair is written here instead - which means knowing where
+   * each bar ends, so the plot is stated and the axis top is the
+   * largest count rather than whatever the renderer would pick. The
+   * figures sit in a gutter the plot does not use.
+   *
+   * Each share is rounded on its own, which is where this parts
+   * company with a stacked column. The bars are read one at a time
+   * and the count is printed beside the share, so two bars reading
+   * "1 (3%)" and "1 (2%)" - which is what rounding the chart as one
+   * whole does to 25 constituencies of one report each - is a fault
+   * a reader can see without adding anything up. Nobody adds 25 bars;
+   * everybody notices the same count written two ways.
+   */
+  const answered = counts.reduce((a, c) => a + c.n, 0);
+  const rows = counts.map((c) => ({ label: c.label, n: c.n, share: pctText(c.pct) }));
+  const biggest = Math.max(...rows.map((r) => r.n));
+  if (answered === 0 || biggest <= 0) return;
+
+  const pt = TYPE.category;
+  /*
+   * The names on the left, and the gap PowerPoint puts between a name
+   * and the plot - about a fifth of an inch, whatever the name is. The
+   * pad was a tenth, and "5" against E.1 came out as a sliver clipped
+   * by the left edge of the chart: a stated plot area does not grow for
+   * the names beside it, so the room has to be reserved here.
+   */
+  const nameW = Math.min(
+    box.w * 0.45,
+    (Math.max(...rows.map((r) => r.label.length)) * pt * 0.58) / 72 + 0.3,
+  );
+  const text = (r: { n: number; share: string }) =>
+    `${r.n.toLocaleString('en-GB')} (${r.share})`;
+  const valueW =
+    (Math.max(...rows.map((r) => text(r).length)) * TYPE.dataLabel * 0.62) / 72 + 0.14;
+  const plotW = box.w - nameW - valueW;
+
   slide.addChart(
     pptx.ChartType.bar,
     [{ name: 'Reports', labels: topDown(labels), values: topDown(values) }],
     {
     ...placed,
     ...BARE,
+    layout: { x: nameW / box.w, y: 0, w: plotW / box.w, h: 1 },
     barDir: 'bar', chartColors: topDown(colours), barGapWidthPct: 55,
-    showValue: true, dataLabelPosition: 'outEnd',
-    dataLabelColor: MUTED, dataLabelFontSize: TYPE.dataLabel,
+    showValue: false,
     catAxisLabelFontSize: TYPE.category,
     showLegend: false,
+    valAxisMinVal: 0,
+    valAxisMaxVal: biggest,
     },
   );
+
+  const slot = box.h / rows.length;
+  const lineH = (TYPE.dataLabel * 1.7) / 72;
+  rows.forEach((r, i) => {
+    const end = box.x + nameW + (plotW * r.n) / biggest;
+    slide.addText(text(r), {
+      ...place(
+        { x: end + 0.06, y: box.y + i * slot + slot / 2 - lineH / 2, w: valueW, h: lineH },
+        `count share ${q.code} ${i}`,
+      ),
+      fontSize: TYPE.dataLabel, color: MUTED, fontFace: FONT,
+      align: 'left', valign: 'middle', wrap: false,
+    });
+  });
 }
 
 /** What a comparison is headed, which is also what the key must fit beside. */

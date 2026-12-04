@@ -10,7 +10,7 @@
  */
 
 import type { Count, GroupMean } from './analyse';
-import { meanLabel } from './analyse';
+import { meanLabel, wholePercents } from './analyse';
 
 const SCALE = 2;
 // Arial, as the mission's reference report is set, and a size that survives
@@ -195,10 +195,19 @@ export function stackedByAreaPng(
       return;
     }
 
+    // Rounded as one whole, as the deck and the dashboard do it: two
+    // shares of 22.5 and 77.5 rounded one at a time read 23% and 78%.
+    const shares = wholePercents(
+      order.map((label) => {
+        const c = row.counts.find((v) => v.label === label);
+        return c ? (c.n / total) * 100 : 0;
+      }),
+    );
+
     let x = trackX;
-    for (const label of order) {
+    order.forEach((label, k) => {
       const c = row.counts.find((v) => v.label === label);
-      if (!c || c.n === 0) continue;
+      if (!c || c.n === 0) return;
       const w = (c.n / total) * trackW;
       ctx.fillStyle = colours[label] ?? '#D0D0D0';
       ctx.fillRect(x, y - 9, w, 18);
@@ -207,12 +216,12 @@ export function stackedByAreaPng(
         ctx.fillStyle = '#FFFFFF';
         ctx.textAlign = 'center';
         ctx.font = FONT_BOLD;
-        ctx.fillText(`${Math.round(pct)}%`, x + w / 2, y);
+        ctx.fillText(`${shares[k] ?? 0}%`, x + w / 2, y);
         ctx.font = FONT;
         ctx.textAlign = 'left';
       }
       x += w;
-    }
+    });
 
     ctx.fillStyle = '#5D6B76';
     ctx.textAlign = 'right';
