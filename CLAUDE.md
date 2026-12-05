@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 398 tests
+npm test           # vitest, 399 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 356 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 357 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -992,9 +992,18 @@ geography.
   ticks several options, so the ticks outnumber the reports: Mandinka on
   three reports of four is 75%, and dividing by the ticks drew it as
   43%, which answers a question nobody asked. `analyse` sets a multi
-  block's `pct` against `reports`, and the deck charts that share with
-  the base written over the chart - the reference deck's own treatment
-  of "unauthorised persons". The count, the base and the share are
+  block's `pct` against `reports`, and the deck writes that share
+  beside every bar - the reference deck's own treatment of
+  "unauthorised persons".
+  **The bar itself is the count.** It was the share rounded to a whole
+  number, so an option ticked on one report of 228 was 0% and its bar
+  had no length at all: "E.5.1 If Yes, please specify" came out as two
+  names and two labels over an empty chart, beside a page where the
+  option on two reports had a bar. A count of one and a count of none
+  are the difference between something happening and nothing
+  happening, and a chart may not draw them the same. The share too
+  small to round to a point is written "<1%" - `pctText`, the same
+  rule as every other percentage in the deck. The count, the base and the share are
   written together after the bar - "2 of 9 (22%)" - because a
   PowerPoint data label holds one number and the count used to sit in
   the option's name at the far end of the row: the plot area is stated

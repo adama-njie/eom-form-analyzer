@@ -1152,12 +1152,21 @@ last bracketed group, with one level of nesting allowed inside it so that
 **A tick box is a share of the reports, not of the ticks.** One report ticks several options,
 so the ticks add up to more than the reports: Mandinka on three reports of four is 75%, and
 dividing by the ticks drew it as 43% - three of the seven boxes ticked, which answers a
-question nobody asked and reads as the smaller figure. The deck charts that share, with the
-number of reports ticking each option in the option's own name and the base written over the
-chart, which is the reference report's own treatment of "unauthorised persons present". The
-share is of every report in the export rather than of the ones that reached the question: a
-follow-up asked only of the reports that answered Yes would otherwise be a share of a
-different denominator on every page, and two of them could not be read against each other.
+question nobody asked and reads as the smaller figure. The deck writes that share after
+every bar with the count and the base beside it - "25 of 29 (86%)" - which is the reference
+report's own treatment of "unauthorised persons present". The share is of every report in
+the export rather than of the ones that reached the question: a follow-up asked only of the
+reports that answered Yes would otherwise be a share of a different denominator on every
+page, and two of them could not be read against each other.
+
+The bar itself is the count, not the share. It was the share rounded to a whole number,
+which is fine until the export is large: an option ticked on one report of 228 rounds to
+0%, and a bar of nought has no length at all, so "E.5.1 If Yes, please specify" arrived as
+two option names and two labels over an empty chart - next to a page where the option on
+two reports had a bar and the option on one did not. A count of one and a count of none
+are the difference between something having happened and nothing having happened, and no
+chart in this tool may draw them the same. The share that rounds to nothing is written
+"<1%", as every other percentage in the deck is.
 
 **Report charts render synchronously.** `canvas.toBlob` is asynchronous and browsers throttle its
 callback in a background tab, so a report of 140 charts would stall if the window were minimised

@@ -141,4 +141,42 @@ describe('a block of tick boxes', () => {
       expect(written.some((x) => x.includes('<a:t>3 of 4 (75%)</a:t>'))).toBe(true);
     });
   });
+
+  it('gives an option ticked once a bar, however small its share is', async () => {
+    /*
+     * The bars were drawn from the share rounded to a whole number, so
+     * an option ticked on one report of 228 is 0% and its bar had no
+     * length at all: "E.5.1 If Yes, please specify" came out as two
+     * names and two labels over an empty chart. A count of one and a
+     * count of none are the difference between something happening and
+     * nothing happening.
+     */
+    const rows: string[][] = [['', 'English', '', '', '']];
+    for (let i = 0; i < 227; i += 1) rows.push(['', '', 'Mandinka', '', '']);
+    const table: Table = { headers: LANGUAGES.headers, rows };
+    const ds = buildDataset(table, inferSchema(table));
+    const deck = buildDeck(ds, undefined, {
+      selection: {
+        ...defaultSelection(ds, 'test'),
+        coverage: false,
+        maps: false,
+        ratings: false,
+        questions: exportableQuestions(ds).map(questionKey),
+      },
+      includeMaps: false,
+    });
+    const buf = (await deck.write({ outputType: 'nodebuffer' })) as Buffer;
+    const zip = await JSZip.loadAsync(buf);
+    const charts = Object.keys(zip.files).filter((f) => /ppt\/charts\/chart\d+\.xml$/.test(f));
+    const block = (await Promise.all(charts.map((f) => zip.files[f]!.async('string'))))
+      .find((x) => x.includes('Mandinka'))!;
+    // The counts, not the shares: 227 and 1, and nothing reading 0.
+    expect(block).toContain('<c:v>227</c:v>');
+    expect(block).toContain('<c:v>1</c:v>');
+    expect(block).not.toContain('<c:v>0</c:v>');
+    // And the share too small to round to a point says so.
+    const slides = Object.keys(zip.files).filter((f) => /ppt\/slides\/slide\d+\.xml$/.test(f));
+    const written = await Promise.all(slides.map((f) => zip.files[f]!.async('string')));
+    expect(written.some((x) => x.includes('<a:t>1 of 228 (&lt;1%)</a:t>'))).toBe(true);
+  });
 });

@@ -3029,25 +3029,34 @@ function drawAnswerChart(
   }
 
   /*
-   * A block of tick boxes is drawn as the share of the reports.
+   * A block of tick boxes says the share of the reports.
    *
    * One report ticks several options, so a count answers "how many
    * reports named the army" and leaves the reader to remember how many
    * reports there were in order to know whether that is many. The
    * reference deck prints the share of all its reports for exactly these
-   * questions - "unauthorised persons: 1.9%" - with the count beside it,
-   * and the count is here in the option's own name, as the base is on
-   * every other chart in this deck. The share is of every report in the
-   * export and not of the ones that reached the question, so two of these
-   * blocks can be read against each other: a follow-up asked only of the
-   * reports that answered Yes would otherwise be a share of a different
-   * denominator on every page.
+   * questions - "unauthorised persons: 1.9%" - with the count beside it.
+   * The share is of every report in the export and not of the ones that
+   * reached the question, so two of these blocks can be read against
+   * each other: a follow-up asked only of the reports that answered Yes
+   * would otherwise be a share of a different denominator on every page.
    */
   if (q.kind === 'multi' && b.reports > 0) {
+    /*
+     * The bar is the count; the share is written beside it.
+     *
+     * It was drawn from the share rounded to a whole number, so an
+     * option ticked on 1 report of 228 is 0% and its bar had no
+     * length at all - "E.5.1 If Yes, please specify" came out as a
+     * page of two names and two labels over an empty chart, while the
+     * option on 2 reports beside it had a bar. A count of 1 and a
+     * count of 0 are the difference between something happening and
+     * nothing happening, and the page may not draw them the same.
+     */
     const rows = counts.map((c) => ({
       label: c.label,
       n: c.n,
-      pct: Math.round((c.n / b.reports) * 100),
+      share: pctText((c.n / b.reports) * 100),
     }));
 
     /*
@@ -3056,11 +3065,10 @@ function drawAnswerChart(
      * A PowerPoint data label holds one number, and the count was in
      * the option's name at the far end of the row from the share, so a
      * reader had to carry "(7)" across the chart to put it beside
-     * "78%". The pair is written here instead - "78% (7)", the
-     * reference deck's own form - which means knowing where each bar
-     * ends: the plot area is stated rather than fitted and the axis is
-     * a fixed 0 to 100, as it is on every other chart of a share in
-     * this deck, so two of these blocks can be read against each other.
+     * "78%". The pair is written here instead - "7 of 9 (78%)" - which
+     * means knowing where each bar ends: the plot area is stated
+     * rather than fitted and the axis top is `axisTop` of the largest
+     * count, capped at the base.
      */
     const pt = TYPE.category;
     // The gap PowerPoint keeps between a name and a stated plot area.
@@ -3070,16 +3078,17 @@ function drawAnswerChart(
       (Math.max(...rows.map((r) => r.label.length)) * pt * 0.58) / 72 + 0.3,
     );
     /*
-     * The axis stops a little above the longest bar, not at 100%.
+     * The axis stops a little above the longest bar, not at the base.
      *
-     * Drawn against the whole hundred, a block whose commonest answer
-     * was ticked on two reports in thirteen was five stubs in an acre
-     * of white. The base is written into every label instead, so the
-     * page still says what the share is of and a reader comparing two
-     * of these pages has the number rather than the length to go on.
+     * Drawn against every report, a block whose commonest answer was
+     * ticked on two reports in thirteen was five stubs in an acre of
+     * white. The base is written into every label instead, so the page
+     * still says what the share is of and a reader comparing two of
+     * these pages has the number rather than the length to go on.
      */
-    const top100 = axisTop(Math.max(...rows.map((r) => r.pct)), 100);
-    const text = (r: { n: number; pct: number }) => `${r.n} of ${b.reports} (${r.pct}%)`;
+    const top100 = axisTop(Math.max(...rows.map((r) => r.n)), b.reports);
+    const text = (r: { n: number; share: string }) =>
+      `${r.n.toLocaleString('en-GB')} of ${b.reports} (${r.share})`;
     const valueW =
       (Math.max(...rows.map((r) => text(r).length)) * TYPE.dataLabel * 0.62) / 72 + 0.14;
     const plotX = box.x + nameW;
@@ -3090,9 +3099,9 @@ function drawAnswerChart(
     slide.addChart(
       pptx.ChartType.bar,
       [{
-        name: 'Share of reports',
+        name: 'Reports',
         labels: topDown(rows.map((r) => r.label)),
-        values: topDown(rows.map((r) => r.pct)),
+        values: topDown(rows.map((r) => r.n)),
       }],
       {
         ...placed,
@@ -3110,7 +3119,7 @@ function drawAnswerChart(
     const slot = plotH / rows.length;
     const lineH = (TYPE.dataLabel * 1.7) / 72;
     rows.forEach((r, i) => {
-      const end = plotX + (plotW * r.pct) / top100;
+      const end = plotX + (plotW * r.n) / top100;
       slide.addText(text(r), {
         ...place(
           { x: end + 0.06, y: plotY + i * slot + slot / 2 - lineH / 2, w: valueW, h: lineH },
