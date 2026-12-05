@@ -775,6 +775,18 @@ The scale is now the whole scale wherever the answers fit one, which is the same
 the legend's own scale is kept whole: the better half of a four-point scale is a different
 half from the better half of three.
 
+**And one answer still names a scale.** The same section on a later export answered G.1
+and G.2 - did the staff check the voter cards, was the voter list marked - Always on every
+one of 51 reports, and a column holding one answer was ruled to be on no scale at all. The
+two questions came out as categories of their own: they were missing from the section's
+page, which is exactly where a reader looks for a step of the procedure nobody had a
+complaint about, and their own pages drew Always in a categorical blue while the same word
+on the next page was the dark blue at the good end of the scale. A question every report
+answered the same way is the clearest finding on the form. One answer names a scale of
+words only: "0" is a point of the banded count scale, and a polling station where nobody
+was counted is far commoner than a form answered in those bands, so a column of bare
+numbers stays the count it is.
+
 **A column of bare digits is a rating only where a legend says so.** "1 2 3 4 5" is one of
 the scales the tool knows, because that is how the forms store a rating. It is also how a
 form stores a count of people: "E.1 How many polling staff members are present" offers 0

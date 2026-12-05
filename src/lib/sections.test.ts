@@ -365,6 +365,64 @@ describe('a question nobody answered both ways', () => {
   });
 });
 
+describe('a question every report answered the same way', () => {
+  function always(): ReturnType<typeof buildDataset> {
+    const table = toTable([
+      [
+        'B.1 Polling station administrative area',
+        'G.1 Did the polling staff check the voter cards?',
+        'G.2 Was the voter list marked next to the voter’s name?',
+        'G.3 Was the voter’s name called out?',
+      ],
+      ['Banjul', 'Always', 'Always', 'Always'],
+      ['Kanifing', 'Always', 'Always', 'Mostly'],
+      ['Brikama', 'Always', 'Always', 'Sometimes'],
+      ['Basse', 'Always', 'Always', 'Always'],
+    ]);
+    return buildDataset(table, inferSchema(table));
+  }
+
+  it('is on the scale its section is asked on, not a list of its own', () => {
+    /*
+     * "Always" on every report was ruled to be no scale at all, so the
+     * question came out categorical: it was missing from the page that
+     * puts section G on one chart, which is where a reader looks for
+     * exactly that result, and its own page drew Always in the
+     * categorical blue while the same answer on the next page was the
+     * dark blue at the good end of the scale.
+     */
+    const ds = always();
+    const g1 = ds.questions.find((x) => x.code === 'G.1')!;
+    expect(g1.kind).toBe('ordinal');
+    expect(g1.scale).toEqual(['Never', 'Sometimes', 'Mostly', 'Always']);
+    // The deep blue at the good end of the scale, as "Always" is
+    // everywhere else in the section, and not a categorical fill.
+    expect(colourFor('Always', 0, g1.scale)).toBe(SCALE[SCALE.length - 1]);
+  });
+
+  it('is on the section page beside the questions asked the same way', () => {
+    const ds = always();
+    const pages = sectionOverviews(ds, ds.questions);
+    const g = pages.find((p) => p.section === 'G')!;
+    expect(g.rows.map((r) => r.question.code)).toEqual(['G.1', 'G.2', 'G.3']);
+    expect(g.answers).toEqual(['Always', 'Mostly', 'Sometimes', 'Never']);
+  });
+
+  it('leaves a column of nothing but noughts the count it is', () => {
+    // "0" is a point of the banded count scale, and a station where
+    // nobody was counted is far commoner than a form answered in
+    // those bands.
+    const table = toTable([
+      ['B.1 Polling station administrative area', 'E.3 How many citizen observers are present'],
+      ['Banjul', '0'],
+      ['Kanifing', '0'],
+      ['Brikama', '0'],
+    ]);
+    const ds = buildDataset(table, inferSchema(table));
+    expect(ds.questions.find((x) => x.code === 'E.3')!.kind).toBe('numeric');
+  });
+});
+
 describe('a form whose headers lost something', () => {
   it('reads a code the questionnaire typed with a space', () => {
     // The collation form heads one question "E 3.1 If Yes, did you

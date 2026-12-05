@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 394 tests
+npm test           # vitest, 397 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 352 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 355 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -295,6 +295,20 @@ geography.
   on the answers the column holds rather than on the scale, so a
   four-point legend still names a column of digits read against the
   five-point one.
+  **And one answer still names a scale.** "G.1 Did the polling staff
+  check the voter cards?" was answered Always on every report, and a
+  column of one answer was ruled to be on no scale at all: it came out
+  categorical, so it was missing from the page that puts section G on
+  one chart - which is exactly where a reader looks for a question
+  nobody had a complaint about - and its own page drew Always in a
+  categorical blue while the same word on the next page was the dark
+  blue at the good end of the scale. A question every report answered
+  the same way is the clearest finding on the form, not a question
+  without a scale. **Words only**: "0" is a point of the banded count
+  scale and a station where nobody was counted is far commoner than a
+  form answered in those bands, so a column of bare numbers stays the
+  count it is - the same caution as the digit scales, which `classify`
+  takes only where a legend names every digit.
 - **A count is charted the best end first, along `COUNT`.** Five staff
   members present is a full complement and the thing a briefing looks
   for, so the chart opens on it, exactly as a rating chart opens on

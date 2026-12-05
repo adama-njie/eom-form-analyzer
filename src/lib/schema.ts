@@ -206,7 +206,7 @@ function legendIsReversed(words: string[]): boolean {
 
 function matchScale(values: Set<string>): string[] | undefined {
   const present = [...values].filter((v) => !NON_ANSWERS.has(v));
-  if (present.length < 2) return undefined;
+  if (present.length === 0) return undefined;
   for (const scale of SCALES) {
     const lower = scale.map((s) => s.toLowerCase());
     /*
@@ -221,7 +221,28 @@ function matchScale(values: Set<string>): string[] | undefined {
      * point is its position along its own scale. The better half of a
      * scale is a different half too.
      */
-    if (present.every((v) => lower.includes(v.toLowerCase()))) return scale;
+    if (!present.every((v) => lower.includes(v.toLowerCase()))) continue;
+    /*
+     * One answer still names its scale, where the scale is words.
+     *
+     * "G.1 Did the polling staff check the voter cards?" was answered
+     * Always on every report of the closing form, and a column of one
+     * answer was ruled to be on no scale at all: it came out
+     * categorical, so it was missing from the page that puts section G
+     * on one chart - exactly the result a reader looks for there - and
+     * its own page drew "Always" in the categorical blue while the
+     * same answer on the next page was the dark blue at the good end
+     * of the scale. A question everybody answered the same way is the
+     * clearest finding on the form, not a question without a scale.
+     *
+     * Words only. "0" is a point of the banded count scale and a count
+     * of nothing is far commoner than a form answered in those bands,
+     * so a column of bare numbers stays the count it is - the same
+     * rule as the digit scales, which `classify` takes only where a
+     * legend names every digit.
+     */
+    if (present.length < 2 && scale.some((point) => /^\d/.test(point))) continue;
+    return scale;
   }
   return undefined;
 }
