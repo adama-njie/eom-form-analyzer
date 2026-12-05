@@ -370,6 +370,7 @@ export function countExtraPages(
   filter?: boolean[],
 ): number {
   let n = sectionOverviews(dataset, questions, filter).length;
+  const constituencyPages = mapsConstituencies(dataset, filter);
   // The headline rating gets a page of itself against the clock.
   const headline = ratingQuestions(dataset)[0];
   for (const q of questions) {
@@ -378,10 +379,13 @@ export function countExtraPages(
     // The area's own map is the overview map, moved rather than added.
     const kind = selection.maps ? mapKindFor(dataset, q, b) : null;
     if (kind && kind !== 'area') n += 1;
-    // The shaded answer again by constituency, and the coverage map's
-    // own constituency page where the question names the area.
-    if (kind === 'rate' || kind === 'poor') n += 1;
-    if (kind === 'area' && mapsConstituencies(dataset, filter)) n += 1;
+    // The answers again by constituency, and the coverage map's own
+    // constituency page where the question names the area. Only where
+    // the form names a constituency at all: on a form that does not,
+    // the deck draws no such page and the dialogue counted one for
+    // every mapped question.
+    if (kind !== null && kind !== 'area' && constituencyPages) n += 1;
+    if (kind === 'area' && constituencyPages) n += 1;
     // The table of the stations the map shades, which is drawn whether
     // or not the maps are.
     if (isRatingQuestion(q)) {

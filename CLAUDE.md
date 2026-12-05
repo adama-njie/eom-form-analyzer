@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 397 tests
+npm test           # vitest, 398 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 355 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 356 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -183,8 +183,16 @@ geography.
   passes, because a wide image is scaled to the page by its width and
   the page knows what the heading left.
   **Counts, never rates.** The coverage map counts reports;
-  `addAnswerConstituencyMapSlide` follows each shaded area map with
-  the same question counted by constituency. A constituency often
+  `addAnswerConstituencyMapSlide` follows every map of a question -
+  the shaded one and the pies alike - with the same question counted
+  by constituency. The pies needed it as much as the shading did:
+  section G is asked on a four-point scale and the country is seven
+  areas, so Brikama is twelve constituencies and one pie, and the page
+  says where the voter's name was not called out only to the nearest
+  region. `countExtraPages` counts the page only where the form names
+  a constituency - on the collation form, which names none, the
+  dialogue was counting one for every mapped question and the deck was
+  drawing none. A constituency often
   holds one report, and shading it "100%" off a single observer is the
   figure this tool exists not to print, while a circle with 1 in it is
   exactly true. The Map tab still shades a question by area and not

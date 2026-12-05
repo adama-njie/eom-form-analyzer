@@ -59,8 +59,35 @@ function form() {
   return buildDataset(table, inferSchema(table));
 }
 
-async function slideTexts(includeMaps: boolean): Promise<string[]> {
-  const ds = form();
+/**
+ * A polling-day form that names its constituencies, asked on the scale
+ * section G is asked on.
+ */
+function scaled() {
+  const table = toTable([
+    [
+      'B.1 Polling station administrative area',
+      'B.2 Polling station constituency',
+      'G.3 Was the voter’s name called out?',
+    ],
+    ['Banjul', 'Banjul North', 'Always'],
+    ['Banjul', 'Banjul South', 'Mostly'],
+    ['Kanifing', 'Bakau', 'Always'],
+    ['Kanifing', 'Serekunda West', 'Always'],
+    ['Brikama', 'Brikama North', 'Sometimes'],
+    ['Brikama', 'Busumbala', 'Always'],
+    ['Basse', 'Kantora', 'Always'],
+    ['Basse', 'Jimara', 'Mostly'],
+    ['Kerewan', 'Jokadou', 'Always'],
+  ]);
+  return buildDataset(table, inferSchema(table));
+}
+
+async function slideTexts(
+  includeMaps: boolean,
+  dataset?: ReturnType<typeof buildDataset>,
+): Promise<string[]> {
+  const ds = dataset ?? form();
   const deck = buildDeck(ds, undefined, {
     selection: {
       ...defaultSelection(ds, 'test'),
@@ -105,6 +132,26 @@ describe('a question on the map', () => {
     expect(pages).toHaveLength(2);
     expect(pages[1]).toContain('Reports answering Yes');
     expect(pages[1]).toContain('<p:pic>');
+  });
+
+  it('follows the pies with the same pies by constituency', async () => {
+    /*
+     * Section G asks how the procedure went on a four-point scale and
+     * the areas are seven: Brikama is twelve constituencies and one
+     * pie, so the area map says where the voter's name was not called
+     * out only to the nearest region. A rating question has had this
+     * page after its shaded map all along, for the same reason.
+     */
+    stubCanvas();
+    const texts = await slideTexts(true, scaled());
+    const pages = texts.filter((x) => x.includes('name called out'));
+    // The shares, the areas pied, and the constituencies pied.
+    expect(pages).toHaveLength(3);
+    expect(pages.filter((x) => x.includes('<p:pic>'))).toHaveLength(2);
+    const byConstituency = pages.filter((x) =>
+      x.includes('Reports by constituency, by answer'));
+    expect(byConstituency).toHaveLength(1);
+    expect(byConstituency[0]).toContain('<p:pic>');
   });
 
   it('is left out when maps are turned off', async () => {

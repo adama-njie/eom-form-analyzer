@@ -427,10 +427,14 @@ puts one under the "Greater Banjul" heading and another through the left edge, w
 clip draws them as stubs. Greater Banjul is drawn again in a panel beside the country,
 with a box saying which corner it is.
 
-Counts, never rates. The coverage map counts reports; each shaded area map is followed by
-the same question counted by constituency. A constituency often holds a single report, and
-shading it "100%" off one observer is the thing this tool exists not to print, while a
-circle with 1 in it is exactly true.
+Counts, never rates. The coverage map counts reports; every map of a question - the shaded
+one and the pies alike - is followed by the same question counted by constituency. A
+constituency often holds a single report, and shading it "100%" off one observer is the
+thing this tool exists not to print, while a circle with 1 in it is exactly true. The pies
+needed the second page as much as the shading did: section G asks how the procedure went on
+a four-point scale and the country is seven areas, so Brikama - twelve constituencies - is
+one pie, and the page says where the voter's name was not called out only to the nearest
+region.
 
 On a question's map the circle is a pie. Every answer is a wedge of it, not just the one
 the area map above shades: four reports from a constituency, three of them Yes, is a circle

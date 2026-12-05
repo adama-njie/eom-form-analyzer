@@ -1297,7 +1297,21 @@ function addQuestionSlides(
           addRateMapSlide(pptx, dataset, filter, p, poorLabels(p.q));
           addAnswerConstituencyMapSlide(pptx, dataset, p.q, displayCounts(p.q, p.b), filter);
         }
-        else if (kind === 'pie') addPieMapSlide(pptx, dataset, p);
+        else if (kind === 'pie') {
+          addPieMapSlide(pptx, dataset, p);
+          /*
+           * And the same pies by constituency.
+           *
+           * Section G asks how the procedure went on a four-point
+           * scale, and the areas are seven: Brikama is twelve
+           * constituencies and one pie, so a page of them says where
+           * the name was not called out only to the nearest region.
+           * The constituency map is the same drawing a rating
+           * question has had after its shaded map all along, and the
+           * reason is the same - an area holds twelve of them.
+           */
+          addAnswerConstituencyMapSlide(pptx, dataset, p.q, displayCounts(p.q, p.b), filter);
+        }
       }
       if (!sharesFirst) addSharesSlide(pptx, dataset, p);
       // The table of the stations behind the map, which needs no canvas
