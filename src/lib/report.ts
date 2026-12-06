@@ -25,6 +25,7 @@ import {
   WidthType,
 } from 'docx';
 import {
+  areaGroups,
   analyse,
   coverage,
   displayCounts,
@@ -477,7 +478,9 @@ export async function buildReport(
           chartParagraph(
             stackedByAreaPng(
               [
-                ...groups.map(([label, counts]) => ({ label, counts })),
+                // And the reports that resolved to no place, so the rows
+                // add to the total below them. See `areaGroups`.
+                ...areaGroups(b),
                 { label: 'All areas', counts: b.total, emphasis: true },
               ],
               order,

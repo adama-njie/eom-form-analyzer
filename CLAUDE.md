@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 399 tests
+npm test           # vitest, 408 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 357 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 366 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -264,6 +264,32 @@ geography.
   throughout `App.tsx`, `pptx.ts`, `report.ts` and `narrative.ts` after the
   district map was removed - it is the generic word, not the Gambian
   division. Do not tidy it away.
+- **A comparison by area accounts for every report it compares.** The
+  collation form asks for the region and offers seven, and five of its
+  nineteen reports answered "WASSU", "Sibanor", "IEC Banjul" and
+  "Gambia college" - a town, a village, a building and a college. They
+  resolved to no region, so they were counted nationally and nowhere
+  else, and the shares page drew seven columns adding to fourteen under
+  a national column of nineteen; the one report that answered Yes to
+  D.4 was among them, so the page said somebody had interfered
+  nationally and in none of the seven regions. `analyse` keeps them in
+  `unplaced` and `areaGroups` is the columns - every place, then the
+  gaps - which the deck, the dashboard, the Word report, the print view
+  and the exported table all read, so the five cannot disagree about
+  what is in the file. **Two kinds of gap**, because an answer this
+  gazetteer does not know and no answer at all are different results:
+  "Not identified" and "Not stated", `areaGap`. A gap reads last
+  however many reports are in it - the page is a comparison between
+  places and a gap is not one. **Not the maps**, which may only ever
+  draw somewhere that exists, and **not a mean**: `percentageOf`'s bars
+  are read one at a time against their own bases, where a stack claims
+  to be a whole, which is the line the rounding draws too.
+  **And the exported table had no per-area rows at all** - it asked
+  `b.byArea[area.code]`, "BJL", which is never a key of anything, over
+  the eight LGAs rather than over the groups the file reports against,
+  so every row of the one table an analyst opens to check a figure read
+  "All areas". `allTables` is the rows, split out of `exportAllTables`
+  so a test can read them without a browser.
 - **Coverage by constituency is a screen, not a slide.** The deck's page of
   it is gone: on the polling-day form it was a page of one area's
   constituencies, because the form asks the question in a column per area

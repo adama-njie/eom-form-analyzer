@@ -12,6 +12,7 @@ import {
 } from '@/components/charts';
 import { BubbleMap, GambiaMap } from '@/components/GambiaMap';
 import {
+  areaGroups,
   analyse,
   chartScale,
   displayCounts,
@@ -1074,10 +1075,9 @@ function QuestionCard({
             scale={chartScale(q, b.total)}
             order={order}
             rows={[
-              ...areasWithData.map((label) => ({
-                label,
-                counts: b.byArea[label]!,
-              })),
+              // Every place, then the reports that resolved to none, so
+              // the rows add to the total below them. See `areaGroups`.
+              ...areaGroups(b),
               { label: 'All areas', counts: b.total, emphasis: true },
             ]}
           />

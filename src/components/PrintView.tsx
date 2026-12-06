@@ -3,6 +3,7 @@ import { BarList, Donut, PercentPanel, StackedByArea, WordCloud, fmtPct } from '
 import { GambiaMap } from './GambiaMap';
 import { AREA_WORDS } from '@/lib/gambia';
 import {
+  areaGroups,
   analyse,
   coverage,
   displayCounts,
@@ -280,7 +281,9 @@ function PrintQuestion({
           scale={q.scale}
           order={order}
           rows={[
-            ...areas.map((label) => ({ label, counts: b.byArea[label]! })),
+            // And the reports that resolved to no place, so the rows add
+            // to the total below them. See `areaGroups`.
+            ...areaGroups(b),
             { label: 'All areas', counts: b.total, emphasis: true },
           ]}
         />

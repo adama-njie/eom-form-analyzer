@@ -868,6 +868,32 @@ the shares page cannot hold - a question of more than five answers, a number in 
 cloud of words - and for a question broken down by party, which is a comparison the shares
 page does not draw.
 
+**And the columns account for every report the national column counts.** The collation
+form asks for the region and offers seven, and five of its nineteen reports answered it
+with something else: "WASSU", "Sibanor", "IEC Banjul", "Gambia college" - a town, a
+village, a building and a college. Those five resolved to no region, so they were counted
+nationally and nowhere else, and the page drew seven columns whose bases added to
+fourteen under a national column reading nineteen. The one report that answered Yes to
+D.4 was among them, which is the version of this bug that matters: the page said somebody
+had unduly interfered nationally and that it had happened in none of the seven regions.
+The reports that resolve to no place are a column of their own at the end of the panel,
+and two columns where the file holds both kinds of gap - "Not identified" for an answer
+this gazetteer does not know, "Not stated" for a report that named no place at all, which
+are different results and must not be added together. A gap reads last however many
+reports are in it, because the page is a comparison between places and a gap is not one.
+The deck, the dashboard, the Word report, the print view and the exported table of every
+question all draw their area rows from the same list, so the five cannot disagree about
+what is in the file. Not the maps, which may only ever draw somewhere that exists, and
+not a mean: a bar of `percentageOf` is read on its own against its own base, where a
+stack claims to be a whole - the same line the rounding draws.
+
+Fixing that turned up a worse one next to it. The exported table of every question asked
+for `b.byArea[area.code]` - "BJL", which is never a key of anything, because the breakdown
+is keyed by the area's name - over the eight Local Government Areas rather than over the
+groups the file itself reports against. Every row of the one table an analyst opens to
+check a figure by hand therefore read "All areas", and the per-area rows it exists for
+were not in the file at all.
+
 The three panels draw their columns against the same height, because the whole point of
 the page is that they can be read across. A chart takes its legend and its category names
 out of its own plot area, so the panel of seven area names - too long to sit side by side,

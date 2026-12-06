@@ -1,6 +1,5 @@
 import type { Dataset } from './analyse';
-import { analyse } from './analyse';
-import { LGAS } from './gambia';
+import { analyse, areaGroups } from './analyse';
 
 /** Minimal CSV writer: quotes anything containing a comma, quote or newline. */
 export function toCsv(rows: (string | number)[][]): string {
@@ -35,6 +34,13 @@ export function downloadCsv(filename: string, rows: (string | number)[][]): void
  * number without opening the tool.
  */
 export function exportAllTables(dataset: Dataset, filter?: boolean[], name?: string): void {
+  downloadCsv(name || 'observer-form-analysis.csv', allTables(dataset, filter));
+}
+
+/**
+ * The rows of that table, which is where the per-area figures are checked.
+ */
+export function allTables(dataset: Dataset, filter?: boolean[]): (string | number)[][] {
   const rows: (string | number)[][] = [
     ['Observer form analysis'],
     ['Generated', new Date().toISOString()],
@@ -53,14 +59,23 @@ export function exportAllTables(dataset: Dataset, filter?: boolean[], name?: str
     for (const c of b.total) {
       rows.push([q.code, q.label, q.kind, 'All areas', c.label, c.n, c.pct.toFixed(1)]);
     }
-    for (const area of LGAS) {
-      const counts = b.byArea[area.code];
-      if (!counts) continue;
-      for (const c of counts) {
-        rows.push([q.code, q.label, q.kind, area.name, c.label, c.n, c.pct.toFixed(1)]);
+    /*
+     * Keyed by the area's name, which is what `byArea` holds.
+     *
+     * It was `b.byArea[area.code]` over all eight Local Government
+     * Areas - "BJL", never a key of anything - so every row of this
+     * table read "All areas" and the per-area rows the analyst opens it
+     * for were not in the file at all. `areaGroups` is the places the
+     * breakdown actually holds, in the order the deck draws them, a
+     * file reporting against its own districts included, and it ends
+     * with the reports that resolved to no place.
+     */
+    for (const g of areaGroups(b)) {
+      for (const c of g.counts) {
+        rows.push([q.code, q.label, q.kind, g.label, c.label, c.n, c.pct.toFixed(1)]);
       }
     }
   }
 
-  downloadCsv(name || 'observer-form-analysis.csv', rows);
+  return rows;
 }

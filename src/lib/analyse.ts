@@ -43,11 +43,42 @@ export interface Count {
   pct: number;
 }
 
+/** One column of a comparison across areas: a place, or a gap. */
+export interface AreaGroup {
+  label: string;
+  counts: Count[];
+}
+
+/** A report whose area answer this gazetteer does not recognise. */
+export const AREA_NOT_IDENTIFIED = 'Not identified';
+/** A report that left the area blank. */
+export const AREA_NOT_STATED = 'Not stated';
+/** Both, in the order they follow the places in. */
+const AREA_GAPS = [AREA_NOT_IDENTIFIED, AREA_NOT_STATED];
+
 export interface Breakdown {
   /** Counts over all reports that answered. */
   total: Count[];
-  /** Counts per area, keyed by area code. Empty when no area column exists. */
+  /** Counts per area, keyed by area name. Empty when no area column exists. */
   byArea: Record<string, Count[]>;
+  /**
+   * The same counts for the reports that belong to no area at all.
+   *
+   * A comparison across areas must account for every report the national
+   * column counts. The collation form's area question was answered
+   * "WASSU", "Sibanor", "IEC Banjul" and "Gambia college" - a town, a
+   * village, a building and a college - so five of its nineteen reports
+   * resolved to no region, and the shares page drew seven columns adding
+   * to fourteen under a national column of nineteen. Worse, the one
+   * report that answered Yes to D.4 was among them, so the page said
+   * somebody had interfered nationally and nowhere in the country.
+   *
+   * One entry per kind of gap, because a report that named a place this
+   * gazetteer does not know and a report that named no place are
+   * different results. Empty for the area question itself, which is
+   * never broken down by itself.
+   */
+  unplaced: AreaGroup[];
   /**
    * Counts per party, for a form that records which party an event belonged
    * to. Empty for a polling-day form, which has no such column.
@@ -887,6 +918,20 @@ interface PartTally {
  * One pass over the reports, because the figure and the page that
  * stacks it must not be able to disagree.
  */
+/**
+ * Which kind of gap a report that resolved to no area is.
+ *
+ * An answer this gazetteer does not know and no answer at all are
+ * different results, so they are different columns: "Gambia college" is
+ * a place the tool could not place, and an empty cell is a report that
+ * never said where it came from.
+ */
+function areaGap(dataset: Dataset, row: string[]): string {
+  const col = dataset.areaColumn;
+  if (col === null) return AREA_NOT_STATED;
+  return isBlank(clean(row[col] ?? '')) ? AREA_NOT_STATED : AREA_NOT_IDENTIFIED;
+}
+
 function partTallies(
   dataset: Dataset,
   question: Question,
@@ -916,7 +961,11 @@ function partTallies(
     const party = dataset.rowParty[i];
     if (party) add(`party:${party}`, part, whole);
     const area = dataset.rowGroup[i];
+    // A report the area column could not place is a column of its own,
+    // so the panel's columns hold every one of the staff the national
+    // column counts. See `unplaced`.
     if (area) add(`area:${area}`, part, whole);
+    else if (dataset.areaColumn !== null) add(`area:${areaGap(dataset, row)}`, part, whole);
     const kind = type ? answersFor(type, row)[0] : undefined;
     if (kind) add(`type:${kind}`, part, whole);
   });
@@ -1005,7 +1054,7 @@ export function sharesOfParent(
   if (places.length < MIN_SHARE_GROUPS) return null;
   panels.push({
     title: dataset.geo ? `By ${AREA_WORDS[dataset.division].one}` : 'By area',
-    groups: places,
+    groups: [...places, ...groupsFor('area:', AREA_GAPS)],
   });
 
   return {
@@ -1121,6 +1170,8 @@ export function analyse(dataset: Dataset, question: Question, rowFilter?: boolea
 
   const tally = new Map<string, number>();
   const perGroup = new Map<string, Map<string, number>>();
+  /** The same, for the reports that land in no group. See `unplaced`. */
+  const perGap = new Map<string, Map<string, number>>();
   const perParty = new Map<string, Map<string, number>>();
   const numbers: number[] = [];
   let answered = 0;
@@ -1158,6 +1209,19 @@ export function analyse(dataset: Dataset, question: Question, rowFilter?: boolea
         const m = perGroup.get(group) ?? new Map<string, number>();
         m.set(a, (m.get(a) ?? 0) + 1);
         perGroup.set(group, m);
+      } else if (!isAreaColumn && dataset.areaColumn !== null) {
+        /*
+         * A report the area column could not place is still a report.
+         *
+         * Dropped here it was counted nationally and nowhere else, so
+         * the columns of a comparison by area added to less than the
+         * national figure beside them - with no sign on the page that
+         * anything was missing. See `unplaced`.
+         */
+        const gap = areaGap(dataset, row);
+        const m = perGap.get(gap) ?? new Map<string, number>();
+        m.set(a, (m.get(a) ?? 0) + 1);
+        perGap.set(gap, m);
       }
       const party = isPartyColumn ? null : dataset.rowParty[i];
       if (party) {
@@ -1188,6 +1252,12 @@ export function analyse(dataset: Dataset, question: Question, rowFilter?: boolea
     if (m && m.size > 0) byArea[group] = toCounts(m, order);
   }
 
+  // An answer the gazetteer did not know first, then no answer at all:
+  // both after the places, in the order a reader reads the gap in.
+  const unplaced: AreaGroup[] = AREA_GAPS
+    .filter((label) => (perGap.get(label)?.size ?? 0) > 0)
+    .map((label) => ({ label, counts: toCounts(perGap.get(label)!, order) }));
+
   const byParty: Record<string, Count[]> = {};
   for (const party of dataset.parties) {
     const m = perParty.get(party);
@@ -1197,6 +1267,7 @@ export function analyse(dataset: Dataset, question: Question, rowFilter?: boolea
   const breakdown: Breakdown = {
     total: toCounts(tally, order),
     byArea,
+    unplaced,
     byParty,
     answered,
     notApplicable,
@@ -3025,6 +3096,25 @@ function withEveryPoint(question: Question, counts: Count[]): Count[] {
   return padded.length <= 5 ? padded : counts;
 }
 
+/**
+ * The columns a comparison across areas is drawn from.
+ *
+ * Every place heard from, and then the reports that belong to none of
+ * them. The deck, the dashboard, the Word report and the print view all
+ * read it, so a page that breaks the national figure down by area
+ * accounts for the whole of it wherever it is drawn: the columns add to
+ * the national base, and an answer given by a report the gazetteer could
+ * not place is on the page rather than missing from it.
+ *
+ * Not for the maps, which may only ever draw a place that exists.
+ */
+export function areaGroups(b: Breakdown): AreaGroup[] {
+  return [
+    ...Object.entries(b.byArea).map(([label, counts]) => ({ label, counts })),
+    ...b.unplaced,
+  ];
+}
+
 export function sharesAcross(
   dataset: Dataset,
   question: Question,
@@ -3136,10 +3226,13 @@ export function sharesAcross(
 
   panels.push({
     title: dataset.geo ? `By ${AREA_WORDS[dataset.division].one}` : 'By area',
-    groups: places.map((place) => ({
-      label: place,
-      n: sumCounts(b.byArea[place]!),
-      counts: fill(b.byArea[place]!),
+    // Every place, and then whatever could not be placed, so the columns
+    // account for the reports the national column beside them counts.
+    // See `areaGroups`.
+    groups: areaGroups(b).map((g) => ({
+      label: g.label,
+      n: sumCounts(g.counts),
+      counts: fill(g.counts),
     })),
   });
 

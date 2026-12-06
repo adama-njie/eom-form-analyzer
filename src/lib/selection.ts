@@ -12,6 +12,7 @@
 
 import type { Breakdown, Dataset, WrittenAnswer } from './analyse';
 import {
+  areaGroups,
   isTeamQuestion,
   isWordCloud,
   writtenAnswers,
@@ -158,8 +159,10 @@ function stackable(q: Question, b: Breakdown): boolean {
 /** The areas worth comparing a question's answers across. */
 export function areaBreakdown(q: Question, b: Breakdown): string[] {
   if (!stackable(q, b)) return [];
-  const areas = Object.keys(b.byArea);
-  return areas.length > 1 ? areas : [];
+  // Two places make a comparison; the reports that resolved to no place
+  // are a column of it rather than a reason to draw one. See `areaGroups`.
+  if (Object.keys(b.byArea).length < 2) return [];
+  return areaGroups(b).map((g) => g.label);
 }
 
 /** The parties worth comparing a question's answers across. */

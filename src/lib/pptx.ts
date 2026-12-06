@@ -2,6 +2,7 @@ import PptxGenJS from 'pptxgenjs';
 import {
   analyse,
   answeredReports,
+  areaGroups,
   basisLine,
   chartScale,
   coverage,
@@ -3230,7 +3231,12 @@ function drawByGroup(
   dataset: Dataset,
   box: { x: number; y: number; w: number; h: number; legend?: boolean; keyBeside?: boolean },
 ): void {
-  const source = by === 'party' ? b.byParty : b.byArea;
+  const source: Record<string, Count[]> =
+    by === 'party'
+      ? b.byParty
+      : // The reports that resolved to no place are a row of this chart
+        // too, so its rows add to the ring's own total. See `areaGroups`.
+        Object.fromEntries(areaGroups(b).map((g) => [g.label, g.counts]));
   const answers = b.total.map((c) => c.label);
   const colours = fillsFor(b.total, { judged, scale: chartScale(q, b.total), perMark: true });
 
@@ -3238,7 +3244,15 @@ function drawByGroup(
   // the most observation rather than with whatever order the file had.
   const weight = (group: string) =>
     (source[group] ?? []).reduce((t, x) => t + x.n, 0);
-  const ordered = topDown([...groups].sort((a, c) => weight(c) - weight(a)));
+  // A gap is not a place, so it reads last however many reports are in
+  // it: the chart is a comparison between places first.
+  const gaps = new Set(b.unplaced.map((g) => g.label));
+  const ordered = topDown(
+    [...groups].sort(
+      (a, c) =>
+        Number(gaps.has(a)) - Number(gaps.has(c)) || weight(c) - weight(a),
+    ),
+  );
 
   const series = answers.map((label, i) => ({
     name: label,
