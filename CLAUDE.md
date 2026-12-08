@@ -32,7 +32,7 @@ by accident.
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck, then build dist/index.html (the deliverable)
-npm test           # vitest, 408 tests
+npm test           # vitest, 411 tests
 npm run typecheck  # tsc --noEmit
 ```
 
@@ -44,7 +44,7 @@ rather than lingering.
 
 Four test files run against real form exports that are not in the repository
 (`public/gambia.xlsx`, `sample/Form B sample.xlsx`). They skip themselves when
-the file is absent, so a fresh clone runs 366 tests and skips 42. Everything
+the file is absent, so a fresh clone runs 369 tests and skips 42. Everything
 else is synthetic and always runs. `describe.skipIf` still executes the body of
 a `describe`, so any fixture read there has to be lazy — see the `load()`
 helpers in `engine.test.ts` and `selection.test.ts`.
@@ -363,6 +363,18 @@ geography.
   the ramp; as the second of three answers it was two thirds of the way
   along and drawn in the colour of a problem. A scale of words has no
   such distances and still steps through `SCALE` by position.
+  **And no two answers take the same step of it.** The ramp has five
+  colours and a value is rounded onto one of them, so two answers close
+  together land on the same colour: "D.2 How many citizen observers are
+  present" was answered 0, 1, 2 and 6, and against a range of six both
+  1 and 2 rounded to the second step - the legend named two answers in
+  one colour, and the national column carried two segments reading 25%
+  with nothing to tell them apart. `countSteps` pushes an answer to the
+  step after the one before it where the rounding collides, so the ends
+  of the ramp stay where the values put them and only what could not be
+  told apart moves. Pushing up can run off the end, so what does comes
+  back down; six answers and five colours cannot all differ, and there
+  the collision is left at the near end, between the two closest values.
   Every step of `COUNT` carries white text, including the warm ones,
   which is why they run dark to mid rather than through the pale orange
   a diverging ramp usually has in the middle: a chart's data labels are

@@ -138,28 +138,57 @@ export function rampColour(label: string, scale: string[]): string | null {
   if (i < 0) return null;
   const numbers = scale.map((s) => parseFloat(s));
   if (numbers.every((n) => Number.isFinite(n))) {
-    const lo = Math.min(...numbers);
-    const hi = Math.max(...numbers);
-    /*
-     * By value, but only where the values are a count of things in a
-     * polling station. One station reported 678 citizen observers, and
-     * against a range of 678 every other answer - 0, 1, 2, 3, 4, 5 -
-     * came out at the same end of the ramp in the same colour. A spread
-     * that wide is a typo or a different kind of number, and position
-     * is the only ordering left that says anything.
-     */
-    const along =
-      hi - lo > COUNT_MAX
-        ? i / (scale.length - 1)
-        : hi === lo
-          ? 0
-          : (numbers[i]! - lo) / (hi - lo);
-    // Worst first, so a scale running downwards is one where more is worse.
-    const descending = numbers[0]! > numbers[numbers.length - 1]!;
-    const worst = descending && hi - lo <= COUNT_MAX ? 1 - along : along;
-    return COUNT[Math.round(worst * (COUNT.length - 1))]!;
+    return COUNT[countSteps(numbers)[i]!]!;
   }
   return SCALE[Math.round(i * ((SCALE.length - 1) / (scale.length - 1)))]!;
+}
+
+/**
+ * Which step of `COUNT` each answer of a count takes.
+ *
+ * Placed by value, so four of five staff present is four fifths of the
+ * way along the ramp rather than two thirds of the way through a list of
+ * three answers - but only where the values are a count of things in a
+ * polling station. One station reported 678 citizen observers, and
+ * against a range of 678 every other answer - 0, 1, 2, 3, 4, 5 - came
+ * out at the same end of the ramp in the same colour. A spread that wide
+ * is a typo or a different kind of number, and position is the only
+ * ordering left that says anything.
+ *
+ * **And no two answers take the same step.** The ramp has five colours
+ * and a value is rounded onto one of them, so two answers close together
+ * land on the same one: "D.2 How many citizen observers are present" was
+ * answered 0, 1, 2 and 6, and against a range of six both 1 and 2
+ * rounded to the second step - one colour naming two answers, which is
+ * the fault the legend is read to avoid, and on the national column two
+ * segments reading 25% with nothing between them. Each answer is
+ * therefore pushed to the step after the one before it where the
+ * rounding collides, which keeps the ends of the ramp where the values
+ * put them and moves only what could not be told apart. Pushing up can
+ * run off the end of the ramp, so what does comes back down; six answers
+ * and five colours cannot all differ, and there the collision is left at
+ * the near end, where the two closest values are.
+ */
+function countSteps(numbers: number[]): number[] {
+  const n = numbers.length;
+  const lo = Math.min(...numbers);
+  const hi = Math.max(...numbers);
+  const byPosition = hi - lo > COUNT_MAX || hi === lo;
+  // Worst first, so a scale running downwards is one where more is worse.
+  const descending = numbers[0]! > numbers[n - 1]!;
+  const last = COUNT.length - 1;
+  const steps = numbers.map((v, j) => {
+    const along = byPosition ? j / (n - 1) : (v - lo) / (hi - lo);
+    const worst = descending && !byPosition ? 1 - along : along;
+    return Math.round(worst * last);
+  });
+  for (let j = 1; j < n; j += 1) {
+    steps[j] = Math.min(last, Math.max(steps[j]!, steps[j - 1]! + 1));
+  }
+  for (let j = n - 1; j > 0; j -= 1) {
+    if (steps[j - 1]! >= steps[j]!) steps[j - 1] = Math.max(0, steps[j]! - 1);
+  }
+  return steps;
 }
 
 /** An answer that indicates a problem, so it stands out from the rest. */

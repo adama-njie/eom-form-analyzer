@@ -620,6 +620,19 @@ its own palette by position. Every step of the count ramp is dark enough to carr
 text, including the warm ones, because PowerPoint gives a chart one data-label colour for
 all of it.
 
+No two answers take the same step of it. The ramp has five colours and a value is rounded
+onto one of them, so two answers close together land on the same one: "D.2 How many
+citizen observers are present" was answered 0, 1, 2 and 6 on the collation form, and
+against a range of six both 1 and 2 rounded to the second step. The legend named two
+answers in one colour, and the national column carried two segments reading 25% with
+nothing between them to say which was which - the one thing a key exists to prevent. An
+answer is therefore pushed to the step after the one before it wherever the rounding
+collides, which keeps the ends of the ramp where the values put them and moves only what
+could not be told apart; 0 stays at the warm end and 6 at the deep blue. Pushing up can
+run off the end of the ramp, so what does comes back down, and six answers cannot all
+differ on five colours - there the collision is left at the near end, between the two
+closest values, which is the least it can cost.
+
 The same page holds five answers at most, six colours stacked in a column being a pattern
 rather than a chart. "E.3 How many citizen observers are present" was answered 0, 1, 2, 3,
 4 and 9 on eleven reports, so one station with nine cost the question its page. The tail is

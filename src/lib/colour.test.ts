@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isInverted } from './analyse';
 import { JUDGED, colourFor, fillsFor, mapShade } from './pptx';
-import { ACCENT, ACCENT_DEEP, CAT, FLAG, NOT_APPLICABLE } from './theme';
+import { ACCENT, ACCENT_DEEP, CAT, COUNT, FLAG, NOT_APPLICABLE, rampColour } from './theme';
 
 describe('answer colours', () => {
   /*
@@ -64,6 +64,47 @@ describe('answer colours', () => {
     expect(new Set(fills).size).toBe(3);
     expect(fills[1]).not.toBe(ACCENT_DEEP);
     expect(fills[1]).not.toBe(ACCENT);
+  });
+
+  it('never draws two answers of a count in one colour', () => {
+    /*
+     * "D.2 How many citizen observers are present" was answered 0, 1, 2
+     * and 6 on the collation form. The ramp has five colours and an
+     * answer is rounded onto one of them by its value, so against a
+     * range of six both 1 and 2 landed on the second step: the legend
+     * named two answers in one colour, and the national column carried
+     * two segments reading 25% with nothing to tell them apart.
+     */
+    const asked = ['0', '1', '2', '6'];
+    const fills = asked.map((a) => rampColour(a, asked));
+    expect(new Set(fills).size).toBe(asked.length);
+    // The ends of the ramp still say which answer is which: none
+    // observed is the warm end, six is the far end.
+    expect(fills[0]).toBe(COUNT[0]);
+    expect(fills[3]).toBe(COUNT[COUNT.length - 1]);
+  });
+
+  it('still places a count by its value and not by its position', () => {
+    // Four of five staff present is four fifths of the way along the
+    // ramp, not three quarters of the way through a list of five.
+    const staff = ['1', '2', '3', '4', '5'];
+    expect(staff.map((a) => rampColour(a, staff))).toEqual([...COUNT]);
+    // A low value crowded against a high one keeps the warm end.
+    const crowded = ['0', '1', '2', '3', '20'];
+    const fills = crowded.map((a) => rampColour(a, crowded));
+    expect(new Set(fills).size).toBe(crowded.length);
+    expect(fills[0]).toBe(COUNT[0]);
+    expect(fills[4]).toBe(COUNT[COUNT.length - 1]);
+  });
+
+  it('turns the ramp round where more of a thing is worse', () => {
+    // The scale is handed in worst first, so unauthorised persons
+    // descend: the most of them wears the warm end.
+    const unauthorised = ['4', '2', '0'];
+    const fills = unauthorised.map((a) => rampColour(a, unauthorised));
+    expect(fills[0]).toBe(COUNT[0]);
+    expect(fills[2]).toBe(COUNT[COUNT.length - 1]);
+    expect(new Set(fills).size).toBe(3);
   });
 
   it('keeps Yes blue in a ring, where every slice is coloured', () => {
