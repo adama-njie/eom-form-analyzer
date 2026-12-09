@@ -1083,6 +1083,20 @@ geography.
   "Highest answer 678" stands beside it. The dashboard and the Word
   report say the same things in their own words, as they do for every
   other figure.
+  **The strip counts things and the columns count reports.** They are
+  two units on one page and they do not have to agree: "Total counted
+  21" under "D.2 How many citizen observers are present" is twenty-one
+  observers, and the 20 over the national column beside it is the
+  reports that answered - twenty-one reports were filed and one left
+  the question blank, so twenty-one observers were counted in twenty
+  stations. The two were read as the same figure once the arithmetic
+  put them a report apart, which is the hazard of the page. Making
+  them agree is the one thing that must not be done: the total is of
+  people and the base is of reports, and a `ShareGroup`'s `n` is of
+  reports whatever the question counts. What the caption may do is
+  name the thing - `partLabel`, "Total female" - which it does where
+  the page already carries a second total, and "Mean per report" says
+  what the mean is each of.
 - **Numbers are counted in bands from the start**, not banded at the chart.
   The bands are what `byArea` and `byParty` hold, so a numeric question can be
   compared across party and area. `countsBy` bands them too, which it
