@@ -1336,6 +1336,38 @@ A probe deck of one slide, built straight from pptxgenjs with one thing varied
 per chart, settles such a question in a single render; measuring the segments
 with PIL beats reading them off a screenshot.
 
+## Verifying a document
+
+The Word report converts the same way - `soffice --headless --convert-to pdf`
+takes a `.docx` - and Word itself renders through COM, which is what settles a
+question about a table:
+
+```powershell
+$w = New-Object -ComObject Word.Application
+$d = $w.Documents.Open("C:\path\report.docx", $false, $true)
+$d.ExportAsFixedFormat("C:\path\report.pdf", 17)
+$d.Close(0); $w.Quit()
+```
+
+**A width in a Word table is stated in twentieths of a point.** `report.ts`
+sets its tables as a percentage, which is right for a table that is a child of
+the page: it is measured against the text column and both renderers agree. A
+table nested in a cell is measured against something different by each of them,
+and a stacked bar built that way - a cell per segment, each as wide as its
+share - came out a third of the width it was given. Fix the page size and the
+margins in the section, work the content width out from them, and give every
+column its `columnWidths` in those units; the last segment takes what the
+rounding left, so the bar is the width it was given to the twentieth of a
+point.
+
+**And what belongs together says so.** A heading, the line under it and the
+figure it introduces are one block, and Word will break between any two of
+them: `keepNext` on everything but the last paragraph of the block holds it
+together, inside a table as well as outside one - a table row keeps with the
+next row when its own paragraphs do. A key and the four bars under it split
+over a page break read as two charts, and a figure stranded on a page of its
+own reads as a figure about nothing.
+
 ## Deployment
 
 The repository is <https://github.com/adama-njie/eom-form-analyzer> and `main`
